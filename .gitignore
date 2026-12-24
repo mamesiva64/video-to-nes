@@ -1,0 +1,6 @@
+__pycache__/
+.DS_Store
+*.nes
+*.mp4
+*.zip
+/tools/bwmovie/bwmovie.html

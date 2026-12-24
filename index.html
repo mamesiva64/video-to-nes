@@ -1,0 +1,1903 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="動画を2色の動く絵にして、ファミコン用の ROM（MMC5）を作るページ。計算は全部ブラウザの中で行います。"><link rel="icon" href="data:,"><title>動画をファミコンの ROM にする</title><style>
+:root{--b:#17181c;--p:#212329;--l:#3a3d47;--t:#e8e8ec;--d:#9a9ca8;--a:#ffcf5c}*{box-sizing:border-box}body{margin:0;background:var(--b);color:var(--t);font:14px/1.7 system-ui,"Hiragino Sans",sans-serif}main{max-width:1080px;margin:0 auto;padding:20px 16px 60px}h1{font-size:22px;margin:0 0 4px}header p{margin:0 0 18px;color:var(--d)}
+section{background:var(--p);border:1px solid var(--l);border-radius:10px;padding:14px 16px;margin-bottom:14px}h2{font-size:15px;margin:0 0 10px}h2 b{display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:var(--a);color:#221a00;margin-right:8px}
+button,select,.file{font:inherit;color:var(--t);background:#2c2f38;border:1px solid var(--l);border-radius:7px;padding:5px 14px;cursor:pointer}button:hover,.file:hover{border-color:var(--a)}button:disabled{opacity:.4;cursor:default}.file input{position:absolute;opacity:0;width:1px;height:1px}.file:focus-within,button:focus-visible{outline:2px solid var(--a)}
+#drop{border:2px dashed var(--l);border-radius:9px;padding:18px;text-align:center;color:var(--d)}#drop.on{border-color:var(--a)}.row{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}.row label{display:flex;gap:7px;align-items:center;color:var(--d)}.row output{color:var(--t);min-width:2.2em}input[type=range]{accent-color:var(--a);width:130px}input[type=number]{width:74px;font:inherit;color:var(--t);background:#15161a;border:1px solid var(--l);border-radius:6px;padding:3px 6px}
+.pv{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0 6px}.pv figure{margin:0;flex:1 1 300px;min-width:0}.pv canvas{width:100%;display:block;background:#000;image-rendering:pixelated;aspect-ratio:293/224}figcaption{color:var(--d);font-size:12px}#seek{width:100%}
+#sw{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;max-width:560px}#sw button{padding:0;height:26px;border-radius:4px;border:2px solid transparent}#sw button.dk{border-color:#fff;box-shadow:0 0 0 2px #000 inset}#sw button.lt{border-color:var(--a);box-shadow:0 0 0 2px #000 inset}.slot{display:flex;align-items:center;gap:8px}.slot i{width:30px;height:22px;border-radius:4px;border:1px solid #777}.slot.on{border-color:var(--a)}
+#pre button{display:flex;gap:6px;align-items:center}#pre i{width:14px;height:14px;display:inline-block}#warn{color:#ff9d7a}#msg{color:var(--d);white-space:pre-wrap}progress{width:100%;height:12px;accent-color:var(--a)}#mk{font-size:17px;font-weight:700;background:var(--a);color:#221a00;padding:9px 30px}#res[hidden]{display:none}#emu{width:min(100%,585px);display:block;background:#000;image-rendering:pixelated;aspect-ratio:293/240}#info{color:var(--d);font-size:13px}#uf{margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#ut{flex:1 1 260px;max-width:520px;min-width:0;font:inherit;color:var(--t);background:#15161a;border:1px solid var(--l);border-radius:7px;padding:5px 10px}#vn,#yt{margin-top:8px}#yt{color:var(--t);text-align:left;max-width:620px;margin-inline:auto}#yt p{margin:0 0 4px}#yt ol{margin:0;padding-left:22px}a{color:var(--a)}footer{color:var(--d);font-size:13px}footer p{margin:0 0 4px}ul{margin:6px 0 0;padding-left:20px;color:var(--d)}
+</style></head><body><main><header><h1>動画をファミコンの ROM にする</h1><p>動画を2色の動く絵にして、MMC5 の ROM（.nes）を作ります。計算は全部このページの中で行い、動画はどこにも送りません。</p></header>
+<section><h2><b>1</b>動画</h2><div id="drop">ここに動画を落とすか　<label class="file">動画を選ぶ<input id="vf" type="file" accept="video/*"></label>　<button id="demo">見本の映像で試す</button><form id="uf"><input id="ut" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="動画ファイルの URL（.mp4 や .webm）" aria-label="動画ファイルの URL"><button>URL から読む</button></form><div id="vn" role="status"></div><div id="yt" hidden><p>YouTube の動画は、URL からは読めません（YouTube の規約で、取り出すことが禁じられています）。自分で上げた動画なら、次の手順で使えます。</p><ol><li><a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a> の「コンテンツ」を開く</li><li>動画の「︙」から「ダウンロード」を選ぶ</li><li>保存した動画を、上の「動画を選ぶ」で開く</li></ol></div></div></section>
+<section><h2><b>2</b>白黒にする</h2><div class="row"><label>分け方 <select id="mode"><option value="auto">自動（場面に合わせる）</option><option value="thr">しきい値</option><option value="dot">網点（中間の明るさも出す）</option><option value="edge">輪郭線</option></select></label><label id="tl">明るさの境目 <input id="thr" type="range" min="10" max="245" value="128"><output></output></label><label>ちらつき止め <input id="hys" type="range" min="0" max="50" value="12"><output></output></label><label>小さな点を消す <input id="spk" type="range" min="0" max="8" value="0"><output></output></label><label><input id="neg" type="checkbox">明暗を逆に</label></div>
+<div class="row" style="margin-top:8px"><label>画面への合わせ方 <select id="fit"><option value="pad">全体を入れる</option><option value="crop">画面いっぱい（はみ出す所は切る）</option><option value="stretch">引きのばす</option></select></label><label>はじめ <input id="t0" type="number" min="0" step="0.1" value="0">秒</label><label>長さ <input id="tn" type="number" min="0.5" step="0.1" value="0">秒</label><label>動きの細かさ <select id="k"><option value="4">毎秒15コマ</option><option value="5">毎秒12コマ</option><option value="6">毎秒10コマ</option></select></label></div>
+<div class="pv"><figure><canvas id="src" width="256" height="224"></canvas><figcaption>元の映像</figcaption></figure><figure><canvas id="dst" width="256" height="224"></canvas><figcaption>ROM での見え方（置きかえの前）</figcaption></figure></div><input id="seek" type="range" min="0" max="1000" value="0" aria-label="見る位置"></section>
+<section><h2><b>3</b>色</h2><div class="row" id="pre"></div><div class="row" style="margin:10px 0"><button class="slot on" id="sd"><i></i>暗いほう</button><button class="slot" id="sl"><i></i>明るいほう</button><button id="swap">入れかえる</button><button id="addp">いま見ている所から、この色に変える</button><span id="warn"></span></div><div id="sw"></div><ul id="pl"></ul></section>
+<section><h2><b>4</b>曲（なくてもよい）</h2><div class="row"><label class="file">MIDI を選ぶ<input id="mf" type="file" accept=".mid,.midi,audio/midi"></label><button id="mx" hidden>曲を外す</button><span id="mn">なし。mp3 などの録音は使えません</span></div></section>
+<section><h2><b>5</b>ROM を作る</h2><div class="row"><button id="mk" disabled>ROM を作る</button><button id="cx" hidden>やめる</button><span id="msg">先に動画を選んでください</span></div><progress id="pg" max="1" value="0" hidden></progress>
+<div id="res" hidden><div class="pv"><figure><canvas id="emu"></canvas></figure><figure><div class="row"><button id="pp">▶ 再生</button><button id="pr">頭から</button><label>音 <input id="vol" type="range" min="0" max="100" value="70"></label></div><p><a id="dl" class="file" style="display:inline-block;text-decoration:none">ROM を保存（.nes）</a></p><div id="info"></div></figure></div></div></section>
+<footer><p>自分で作った動画か、使ってよい動画で作ってください。</p><p>動きを確かめたのは、このページに入っている自作のエミュレーターだけです。実機と、ほかのエミュレーターでは確かめていません。任天堂とは関係のない、個人の作品です。</p><p>PIXELART LAB　<a href="https://github.com/mamesiva64/nes-pages">ソースコード</a></p></footer><video id="v" muted playsinline preload="auto" style="position:fixed;left:-9999px;width:16px"></video></main>
+<script id="nes">/* nes.js — NTSC NES (2A03 / 2C02) + MMC5 emulator, one file, no dependencies.
+ *
+ *   const NES = require('./nes.js');            // node; in a browser: <script src="nes.js"> gives a global NES
+ *   const nes = new NES(romBytes, {sampleRate:48000, seed:1, strict:true});
+ *   nes.pad[0] = 8; nes.frame(); nes.rgba(uint32_256x240); nes.takeAudio();
+ *
+ * Written from the nesdev wiki and forum measurements (no emulator source was used).
+ * The CPU drives everything one bus cycle at a time.  The PPU and APU are run lazily: they catch up to the exact dot /
+ * cycle whenever the CPU touches them or when something they do can be seen by the CPU (NMI, IRQ, DMA).
+ *
+ * Clocks: this.cyc counts CPU cycles, this.pclk counts PPU dots that are finished.  3 dots per cycle.  Both are moved
+ * back towards 0 after every frame so they stay small integers.
+ *
+ * Options: sampleRate, seed, strict
+ *   align        0..2   CPU/PPU phase at power-on, in dots (real consoles power up in a random one)
+ *   apuAlign     0..1   get/put (APU) phase at power-on (random on real consoles)
+ *   mmc5IrqDot   4..    dot at which /IRQ drops on the target line. 4 = wiki. Raise it to test how much slack a split has
+ *   splitMode    'SL'   ('CL' = Nintendo's own boards: fine Y of the vertical split comes from the PPU, not from $5201)
+ *   chrHi        true   false ignores $5130 (upper CHR bank bits), split true: false ignores $5200 (vertical split).
+ *                       For testing ROMs that must survive incomplete MMC5 clones
+ *   audio        true   false skips sound synthesis (CPU-visible APU state stays exact)
+ *   expGain      1      volume of the MMC5 channels
+ *   warmup       true   $2000/1/5/6 ignore writes until the first pre-render line after power-on
+ *
+ * Tools: nes.warnings (see warn()), nes.onExec = pc => {}, nes.regLog = [] (then every write to $2000-$2006, $4014 and the
+ * MMC5 registers is logged as {frame, line, dot, pc, addr, val}), nes.slowOnly = true (reference mode for the tests).
+ * "dot" is always the first dot that already sees the write.  A store whose last cycle is the k-th cycle after nes.dot was D
+ * lands on dot D + 3k.  frame() stops at the first instruction boundary after line 241 dot 1.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.NES = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+'use strict';
+
+const PALETTE = ('626262 001fb2 2404c8 5200b2 730076 800024 730b00 522800 244400 005700 005c00 005324 003c76 000000 000000 000000 ' +
+  'ababab 0d57ff 4b30ff 8a13ff bc08d6 d21269 c72e00 9d5400 607b00 209800 00a300 009942 007db4 000000 000000 000000 ' +
+  'ffffff 53aeff 9085ff d365ff ff57ff ff5dcf ff7757 fa9e00 bdc700 7ae700 43f611 26ef7e 2cd5f6 4e4e4e 000000 000000 ' +
+  'ffffff b6e1ff ced1ff e9c3ff ffbcff ffbdf4 ffc6c3 ffd59a e9e681 cef481 b6fb9a a9fac3 a9f0f4 b8b8b8 000000 000000')
+  .split(' ').map(c => '#' + c);   // same table as NES in tools/hw.py
+
+const CPU_HZ = 1789772.7272727273;
+const INF = 0x3fffffff;
+const LEN = new Uint8Array([10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30]);
+const DUTY = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0]);
+const NOISE_PER = new Int32Array([4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068]);
+const DMC_PER = new Int32Array([428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54]);
+const TRI = new Uint8Array([15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
+const PULSE_MIX = new Float64Array(31);
+for (let i = 1; i < 31; i++) PULSE_MIX[i] = 95.88 / (8128 / i + 100);
+const TND_MIX = new Float32Array(16 * 16 * 128);
+for (let t = 0; t < 16; t++) for (let n = 0; n < 16; n++) for (let d = 0; d < 128; d++) {
+  const s = t / 8227 + n / 12241 + d / 22638;
+  TND_MIX[t << 11 | n << 7 | d] = s ? 159.79 / (1 / s + 100) : 0;
+}
+const PCM_STEP = (159.79 / (22638 / 127 + 100)) / 127;   // MMC5 DAC: same level as the APU's DMC for the same value, linear
+
+// one bit plane byte -> eight nibbles holding 0/1, leftmost pixel in the top nibble
+const SPREAD = new Int32Array(256), REV = new Uint8Array(256);
+for (let i = 0; i < 256; i++) {
+  let w = 0, r = 0;
+  for (let b = 0; b < 8; b++) if (i >> b & 1) { w |= 1 << (b * 4); r |= 128 >> b; }
+  SPREAD[i] = w; REV[i] = r;
+}
+
+// band-limited impulse, 32 taps x 256 phases
+const TAPS = 32, PHASES = 256;
+const KERNEL = new Float32Array(TAPS * PHASES);
+(function () {
+  const fc = 0.44;
+  for (let p = 0; p < PHASES; p++) {
+    let sum = 0; const c = TAPS / 2 - 1 + p / PHASES;
+    for (let i = 0; i < TAPS; i++) {
+      const x = i - c, w = Math.abs(x) <= TAPS / 2 ? 0.42 + 0.5 * Math.cos(2 * Math.PI * x / TAPS) + 0.08 * Math.cos(4 * Math.PI * x / TAPS) : 0;
+      const s = x === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * x) / (Math.PI * x);
+      KERNEL[p * TAPS + i] = s * w; sum += s * w;
+    }
+    for (let i = 0; i < TAPS; i++) KERNEL[p * TAPS + i] /= sum;
+  }
+})();
+const ACC_LEN = 16384;
+
+// where inside a CPU cycle (in dots) registers are read / written and the interrupt lines are sampled
+const OFF_RD = 2, OFF_WR = 3, OFF_INT = 3, MASK_DELAY = 3, V_DELAY = 2;
+// frame counter steps, in CPU cycles after the counter was reset
+const FC4 = new Int32Array([7457, 14913, 22371, 29828, 29829, 29830]);
+const FC5 = new Int32Array([7457, 14913, 22371, 37281, 37282]);
+const NOSAVE = new Set(['mem', 'warnings', 'warnMap', 'onExec', 'regLog', 'cpu', 'ciram', 'exram', 'strict', 'slowOnly', 'audioOn']);
+
+const hex = (v, n) => '$' + v.toString(16).toUpperCase().padStart(n, '0');
+
+class Pulse {
+  constructor(ones, mmc) {
+    this.ones = ones; this.mmc = mmc;     // ones: sweep negate uses ones' complement (APU pulse 1); mmc: MMC5 channel
+    this.duty = 0; this.halt = 0; this.cvol = 0; this.vol = 0; this.per = 0; this.next = 0; this.seq = 0;
+    this.len = 0; this.en = 0; this.envStart = 0; this.envDiv = 0; this.envDec = 0;
+    this.swEn = 0; this.swPer = 0; this.swNeg = 0; this.swShift = 0; this.swDiv = 0; this.swRel = 0;
+  }
+  env() {
+    if (this.envStart) { this.envStart = 0; this.envDec = 15; this.envDiv = this.vol; }
+    else if (this.envDiv === 0) { this.envDiv = this.vol; if (this.envDec) this.envDec--; else if (this.halt) this.envDec = 15; }
+    else this.envDiv--;
+  }
+  target() {
+    const c = this.per >> this.swShift;
+    return this.swNeg ? Math.max(0, this.per - c - this.ones) : this.per + c;
+  }
+  sweep() {
+    if (this.swDiv === 0 && this.swEn && this.swShift && this.per >= 8) { const t = this.target(); if (t <= 0x7ff) this.per = t; }
+    if (this.swDiv === 0 || this.swRel) { this.swDiv = this.swPer; this.swRel = 0; } else this.swDiv--;
+  }
+  level() {    // volume that comes out while the duty bit is 1
+    if (this.len === 0) return 0;
+    if (this.mmc === 0 && (this.per < 8 || this.target() > 0x7ff)) return 0;
+    return this.cvol ? this.vol : this.envDec;
+  }
+}
+
+class NES {
+  constructor(rom, opts) {
+    opts = opts || {};
+    if (!(rom instanceof Uint8Array)) rom = new Uint8Array(rom);
+    if (rom[0] !== 0x4e || rom[1] !== 0x45 || rom[2] !== 0x53 || rom[3] !== 0x1a) throw new Error('not an iNES file');
+    this.sampleRate = opts.sampleRate || 48000;
+    this.seed = opts.seed === undefined ? 1 : opts.seed | 0;
+    this.strict = opts.strict !== false;
+    this.align = (opts.align | 0) % 3;
+    this.apuAlign = (opts.apuAlign | 0) & 1;
+    this.mmcIrqDelay = Math.max(0, (opts.mmc5IrqDot === undefined ? 4 : opts.mmc5IrqDot) - 4);
+    this.splitCL = opts.splitMode === 'CL'; this.hasHi = opts.chrHi !== false; this.hasSplit = opts.split !== false;
+    this.audioOn = opts.audio !== false;
+    this.expGain = opts.expGain === undefined ? 1 : opts.expGain;
+    this.warmup = opts.warmup !== false;
+
+    // ---- header
+    const nes2 = (rom[7] & 0x0c) === 0x08;
+    this.mapper = rom[6] >> 4 | rom[7] & 0xf0;
+    let prg = rom[4], chr = rom[5];
+    if (nes2) { this.mapper |= (rom[8] & 15) << 8; prg |= (rom[9] & 15) << 8; chr |= (rom[9] >> 4) << 8; }
+    if ([0, 1, 2, 3, 5].indexOf(this.mapper) < 0) throw new Error('mapper ' + this.mapper + ' is not supported');
+    let wram;
+    if (nes2) { const sz = n => n ? 64 << n : 0; wram = sz(rom[10] & 15) + sz(rom[10] >> 4); }
+    else wram = this.mapper === 5 ? 65536 : 8192;
+    let o = 16 + (rom[6] & 4 ? 512 : 0);
+    this.prgSize = prg * 16384; const chrSize = chr * 8192;
+    if (rom.length < o + prg * 16384 + chrSize) throw new Error('ROM file is shorter than its header says');
+    if (!this.prgSize) throw new Error('no PRG ROM');
+    const prgLen = this.prgSize; let pp = 16384; while (pp < prgLen) pp <<= 1; this.prgSize = pp;    // odd sizes are padded with copies of the last 16K
+    this.wramSize = wram;
+    // PRG ROM and PRG RAM sit in one array so a CPU page is just an offset
+    this.mem = new Uint8Array(this.prgSize + wram + 1);
+    this.mem.set(rom.subarray(o, o + prgLen)); for (let i = prgLen; i < pp; i += 16384) this.mem.copyWithin(i, prgLen - 16384, prgLen); o += prgLen;
+    this.wram = this.mem.subarray(this.prgSize, this.prgSize + wram);
+    this.wramInit = new Uint8Array(wram);
+    this.chrRam = chrSize === 0;
+    let cs = chrSize || (nes2 && rom[11] & 15 ? 64 << (rom[11] & 15) : 8192), cp = 1;
+    while (cp < cs) cp <<= 1;
+    this.chr = new Uint8Array(cp); this.chrMask = cp - 1;
+    if (chrSize) { for (let i = 0; i < cp; i += cs) this.chr.set(rom.subarray(o, o + Math.min(cs, cp - i)), i); }
+    this.hdrVert = rom[6] & 1;
+
+    // ---- memories
+    this.ram = new Uint8Array(2048); this.ramInit = new Uint8Array(2048);
+    this.vram = new Uint8Array(0x1400);             // CIRAM 0, CIRAM 1, ExRAM, fill page, all-zero page
+    this.ciram = this.vram.subarray(0, 0x800); this.exram = this.vram.subarray(0x800, 0xc00); this.exInit = new Uint8Array(1024);
+    this.oam = new Uint8Array(256); this.palram = new Uint8Array(32); this.palOut = new Uint16Array(32);
+    this.sec = new Uint8Array(32); this.line = new Uint8Array(264); this.spr = new Uint8Array(264);
+    this.fb = new Uint16Array(256 * 240);
+    this.pad = [0, 0];
+
+    // ---- CPU
+    this.a = 0; this.x = 0; this.y = 0; this.s = 0; this.pc = 0;
+    this.fc = 0; this.fz = 0; this.fn = 0; this.fv = 0; this.fd = 0; this.fi = 1; this.ip = 1;
+    this.cyc = 0; this.cycBase = 0; this.opPc = 0; this.bus = 0; this.quiet = 0; this.jam = 0;
+    this.nmiLine = 0; this.nmiPrev = 0; this.nmiPend = 0; this.irqLine = 0; this.pollA = 0; this.pollB = 0;
+    this.nmiActive = 0; this.nmiS = 0;
+    this.syncAt = 0; this.frameDone = 0; this.frameCount = 0;
+    this.prgOff = new Int32Array(8); this.prgRam = new Uint8Array(8); this.prgHook = 0;
+
+    // ---- DMA
+    this.dmaAt = INF; this.oamAt = INF; this.oamPage = 0; this.dmcDmaAt = INF; this.dmcAbort = 0;
+
+    // ---- PPU
+    this.pclk = 0; this.sl = 0; this.dt = 0; this.odd = 0; this.v = 0; this.t = 0; this.fx = 0; this.w = 0;
+    this.mask = 0; this.ren = 0; this.bgOn = 0; this.sprOn = 0; this.bgL = 0; this.sprL = 0; this.maskNext = 0;
+    this.pend = 0; this.maskAt = 0; this.vAt = 0; this.vNext = 0;
+    this.nmiEn = 0; this.vinc = 1; this.sprTab = 0; this.bgTab = 0; this.big = 0; this.ctrl = 0;
+    this.vbl = 0; this.vblSup = 0; this.hit = 0; this.ovf = 0; this.ovfDot = 0;
+    this.oamAddr = 0; this.rbuf = 0; this.ioLatch = 0; this.ioTime = new Int32Array(8); this.ready = 0;
+    this.cur = 0; this.nxt = 0; this.ntB = 0; this.atB = 0; this.ptL = 0; this.ptH = 0; this.addrLo = 0;
+    this.sprCnt = 0; this.spr0 = 0; this.sprAny = 0; this.evalDone = 0; this.colX = 0;
+    this.chrA = new Int32Array(8); this.chrB = new Int32Array(8); this.ntOff = new Int32Array(4);
+    this.lastR7 = -9;
+
+    // ---- MMC5
+    this.m = new Uint8Array(0x400);                 // raw register values, index = address - $5000
+    this.mW = new Uint8Array(0x400);                // 1 = written since power-on
+    this.creg = new Int32Array(12);                 // the ten-bit CHR bank registers $5120-$512B
+    this.exMode = 0; this.inFrame = 0; this.mmcCnt = 0; this.mmcLast = -1; this.mmcSc = 0; this.mmcCmp = 0;
+    this.mmcPend = 0; this.mmcEn = 0; this.mmcLineAt = 0; this.mmcBig = 0; this.mmcSub = 0; this.lastSet = 0;
+    this.splitOn = 0; this.splitR = 0; this.splitT = 0; this.splitY = 0; this.sub = 0; this.ext = 0; this.pcmIrq = 0;
+    this.tail = 0; this.finewarn = 0;
+
+    // ---- mapper 1-3
+    this.m1sh = 0x10; this.m1ctl = 0x0c; this.m1c0 = 0; this.m1c1 = 0; this.m1p = 0; this.bank = 0; this.m1last = -9;
+
+    // ---- APU
+    this.p0 = new Pulse(1, 0); this.p1 = new Pulse(0, 0); this.p2 = new Pulse(0, 1); this.p3 = new Pulse(0, 1);
+    this.apuCyc = 0; this.apuAt = INF; this.fcMode = 0; this.fcInh = 0; this.fcStep = 0; this.fcNext = 0; this.fcBase = 0; this.fcReset = INF; this.fcResetMode = 0; this.fcLast = 0;
+    this.fcIrq = 0; this.fcIrqC = 0; this.lenClk = -9; this.lenPre = 0;
+    this.trPer = 0; this.trNext = 0; this.trSeq = 0; this.trLen = 0; this.trEn = 0; this.trLin = 0; this.trRel = 0; this.trLoad = 0; this.trCtl = 0;
+    this.noP = 4; this.noNext = 0; this.noLfsr = 1; this.noMode = 0;
+    this.noi = new Pulse(0, 1);                     // only envelope and length are used
+    this.dmPer = 428; this.dmNext = 0; this.dmBits = 8; this.dmSh = 0; this.dmSil = 1; this.dmFull = 0; this.dmBuf = 0; this.dmOut = 0;
+    this.dmLoop = 0; this.dmIrqEn = 0; this.dmIrq = 0; this.dmAddr = 0; this.dmLen = 1; this.dmCurAddr = 0xc000; this.dmLeft = 0;
+    this.mmcAud = 7424; this.pcm = 0;
+    this.ratio = this.sampleRate / CPU_HZ; this.sPos = 0; this.mixLast = 0; this.integ = 0; this.hp = 0; this.hpIn = 0; this.lp = 0;
+    this.acc = new Float32Array(ACC_LEN);
+    this.hpK = Math.exp(-2 * Math.PI * (opts.highpass || 90) / this.sampleRate);
+    this.lpK = 1 - Math.exp(-2 * Math.PI * (opts.lowpass || 14000) / this.sampleRate);
+
+    // ---- pads
+    this.strobe = 0; this.sh0 = 0; this.sh1 = 0; this.joyC0 = -9; this.joyC1 = -9; this.joyD0 = 0; this.joyD1 = 0;
+
+    // ---- tooling
+    this.warnings = []; this.warnMap = new Map(); this.onExec = null; this.regLog = null; this.slowOnly = false;
+    const self = this;
+    this.cpu = {
+      get a() { return self.a; }, set a(v) { self.a = v & 255; }, get x() { return self.x; }, set x(v) { self.x = v & 255; },
+      get y() { return self.y; }, set y(v) { self.y = v & 255; }, get s() { return self.s; }, set s(v) { self.s = v & 255; },
+      get p() { return self.getP(0); }, set p(v) { self.setP(v); self.ip = self.fi; },
+      get pc() { return self.pc; }, set pc(v) { self.pc = v & 0xffff; }, get cycles() { return self.cycBase + self.cyc; }
+    };
+    this.power();
+  }
+
+  // ------------------------------------------------------------------ power, frame, snapshots
+  power() {
+    let r = (this.seed * 0x9e3779b1 ^ 0x5bd1e995) | 0 || 1;
+    const rnd = () => { r ^= r << 13; r ^= r >>> 17; r ^= r << 5; return r >>> 11 & 255; };
+    const fill = a => { for (let i = 0; i < a.length; i++) a[i] = rnd(); };
+    fill(this.ram); fill(this.wram); fill(this.ciram); fill(this.exram); fill(this.oam); fill(this.palram);
+    for (let i = 0; i < 32; i++) this.palram[i] &= 63;
+    for (let i = 16; i < 32; i += 4) this.palram[i] = this.palram[i - 16];
+    this.ramInit.fill(0); this.wramInit.fill(0); this.exInit.fill(0); this.vram.fill(0, 0xc00);
+    if (this.chrRam) fill(this.chr);
+    this.fb.fill(0x0f); this.line.fill(0); this.spr.fill(0); this.sec.fill(255); this.acc.fill(0);
+    this.warnings = []; this.warnMap = new Map();
+    this.a = this.x = this.y = this.s = 0; this.setP(0x34); this.ip = 1; this.jam = 0;
+    this.cyc = 0; this.cycBase = 0; this.bus = 0; this.nmiLine = this.nmiPrev = this.nmiPend = this.irqLine = this.pollA = this.pollB = 0; this.nmiActive = 0;
+    this.frameCount = 0; this.dmaAt = this.oamAt = this.dmcDmaAt = INF; this.dmcAbort = 0;
+    this.pclk = 0; this.sl = 0; this.dt = 0; this.odd = 0; this.v = this.t = this.fx = this.w = 0;
+    this.pend = 0; this.mask = 0; this.maskNext = 0; this.applyMask(0); this.setCtrl(0); this.vbl = this.vblSup = this.hit = this.ovf = this.ovfDot = 0;
+    this.oamAddr = 0; this.rbuf = 0; this.ioLatch = 0; this.ioTime.fill(0); this.ready = this.warmup ? 0 : 1;
+    this.cur = this.nxt = 0; this.sprCnt = 0; this.spr0 = 0; this.sprAny = 0; this.colX = 0; this.evalDone = 0; this.lastR7 = -9; this.palUpdate();
+    // MMC5: registers with reset detection get their reset value, all others are random
+    this.m.fill(0); this.mW.fill(0);
+    if (this.mapper === 5) {
+      for (const a of [0x101, 0x105, 0x106, 0x107, 0x113, 0x114, 0x115, 0x116, 0x202, 0x203, 0x205, 0x206]) this.m[a] = rnd();
+      this.m[0x100] = 3; this.m[0x102] = 1; this.m[0x103] = 2; this.m[0x104] = 3; this.m[0x117] = 0xff;
+      for (let i = 0; i < 12; i++) this.creg[i] = rnd() | (rnd() & 3) << 8;
+      this.exMode = 3; this.inFrame = 0; this.mmcCnt = 0; this.mmcSc = 0; this.mmcCmp = this.m[0x203]; this.mmcPend = 0; this.mmcEn = 0;
+      this.mmcBig = 1; this.mmcSub = 0; this.lastSet = 0; this.splitOn = 0; this.splitR = 0; this.splitT = 0; this.splitY = 0; this.sub = 0; this.pcmIrq = 0; this.pcm = 0xff;
+      this.fillPage();
+    }
+    this.tail = 0; this.prgHook = 0;
+    this.m1sh = 0x10; this.m1ctl = 0x0c; this.m1c0 = this.m1c1 = this.m1p = this.bank = 0; this.m1last = -9;
+    this.mapAll();
+    for (const p of [this.p0, this.p1, this.p2, this.p3, this.noi]) {
+      p.duty = p.halt = p.cvol = p.vol = p.per = p.next = p.seq = p.len = p.en = p.envStart = p.envDiv = p.envDec = 0;
+      p.swEn = p.swPer = p.swNeg = p.swShift = p.swDiv = p.swRel = 0;
+    }
+    this.apuCyc = 0; this.fcMode = 0; this.fcInh = 0; this.fcLast = 0; this.fcStep = 0; this.fcBase = 0; this.fcReset = INF; this.fcIrq = 0; this.fcSched(); this.lenClk = -9;
+    this.trPer = this.trNext = this.trSeq = this.trLen = this.trEn = this.trLin = this.trRel = this.trLoad = this.trCtl = 0;
+    this.noP = 4; this.noNext = 0; this.noLfsr = 1; this.noMode = 0;
+    this.dmPer = 428; this.dmNext = 428; this.dmBits = 8; this.dmSh = 0; this.dmSil = 1; this.dmFull = 0; this.dmBuf = 0; this.dmOut = 0;
+    this.dmLoop = this.dmIrqEn = this.dmIrq = 0; this.dmAddr = 0xc000; this.dmLen = 1; this.dmCurAddr = 0xc000; this.dmLeft = 0;
+    this.mmcAud = 7424; this.sPos = 0; this.integ = 0; this.hp = 0; this.lp = 0;
+    this.mixLast = this.mapper === 5 ? -this.pcm * PCM_STEP * this.expGain : 0;
+    this.mixLast += TND_MIX[15 << 11]; this.integ = this.mixLast; this.hpIn = this.mixLast;
+    this.strobe = 0; this.sh0 = this.sh1 = 0; this.joyC0 = this.joyC1 = -9;
+    this.frameDone = 0; this.calcSync();
+    this.bootSeq();
+  }
+  reset() {
+    // the CPU and APU are reset; memories and the mapper keep their state (the PPU is reset too on a front-loading NES)
+    this.apuRun(this.cyc);
+    this.wrApu(0x4015, 0); this.wrApu(0x4017, this.fcLast);     // the last $4017 value is written again
+    this.fcIrq = 0; this.dmaAt = this.oamAt = this.dmcDmaAt = INF; this.jam = 0; this.nmiPend = 0; this.nmiActive = 0;
+    this.ppuRun(this.cyc * 3 + 2);
+    this.setCtrl(0); this.mask = 0; this.applyMask(0); this.palUpdate(); this.w = 0; this.fx = 0; this.t = 0; this.rbuf = 0; this.ready = this.warmup ? 0 : 1; this.nmiLine = 0; this.nmiPrev = 0; this.pend = 0;
+    if (this.mapper === 5) { this.mmcEn = 0; this.wrMmc(0x5104, 3); this.wrMmc(0x5117, 0xff); this.wrMmc(0x5100, 3); this.wrMmc(0x5102, 1); this.wrMmc(0x5103, 2); this.wrMmc(0x5130, 0); this.wrMmc(0x5200, 0); this.wrMmc(0x5010, 0); }
+    this.updIrq(); this.calcSync(); this.bootSeq();
+  }
+  bootSeq() {   // 7 cycles; the three pushes become reads
+    this.quiet = 1;
+    this.rd(this.pc); this.rd(this.pc);
+    for (let i = 0; i < 3; i++) { this.rd(0x100 | this.s); this.s = this.s - 1 & 255; }
+    this.fi = 1; this.ip = 1;
+    const lo = this.rd(0xfffc); this.pc = lo | this.rd(0xfffd) << 8; this.quiet = 0;
+  }
+  frame() {
+    this.frameDone = 0;
+    while (this.frameDone === 0) this.step();
+    this.endFrame();
+  }
+  endFrame() {
+    this.frameCount++;
+    this.apuRun(this.cyc - 1);
+    if (this.sPos + this.cyc * this.ratio > ACC_LEN - 4096) this.drain(null);    // nobody takes the sound: throw it away
+    const b = this.cyc & ~1;
+    this.cycBase += b; this.cyc -= b; this.pclk -= b * 3; this.maskAt -= b * 3; this.vAt -= b * 3; this.mmcLineAt -= b * 3;
+    const sub = t => t >= INF ? INF : t - b;
+    this.dmaAt = sub(this.dmaAt); this.oamAt = sub(this.oamAt); this.dmcDmaAt = sub(this.dmcDmaAt); this.fcReset = sub(this.fcReset);
+    this.joyC0 = Math.max(-9, this.joyC0 - b); this.joyC1 = Math.max(-9, this.joyC1 - b); this.lastR7 = Math.max(-9, this.lastR7 - b); this.m1last = Math.max(-9, this.m1last - b);
+    this.lenClk = Math.max(-9, this.lenClk - b); this.apuCyc -= b; this.fcNext -= b; this.fcBase -= b; this.fcIrqC -= b; this.mmcAud -= b;
+    this.p0.next -= b; this.p1.next -= b; this.p2.next -= b; this.p3.next -= b; this.trNext -= b; this.noNext -= b; this.dmNext -= b;
+    this.sPos += b * this.ratio;
+    this.calcSync();
+  }
+  save() {
+    const o = {};
+    for (const k of Object.keys(this)) {
+      if (NOSAVE.has(k) || (k === 'chr' && !this.chrRam)) continue;
+      const v = this[k];
+      if (typeof v === 'number' || typeof v === 'boolean') o[k] = v;
+      else if (v instanceof Pulse) o[k] = Object.assign({}, v);
+      else if (ArrayBuffer.isView(v)) o[k] = v.slice();
+      else if (Array.isArray(v)) o[k] = v.slice();
+    }
+    return o;
+  }
+  load(o) {
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === 'number' || typeof v === 'boolean') this[k] = v;
+      else if (this[k] instanceof Pulse) Object.assign(this[k], v);
+      else if (ArrayBuffer.isView(v)) this[k].set(v);
+      else for (let i = 0; i < v.length; i++) this[k][i] = v[i];
+    }
+  }
+  get scanline() { this.ppuRun(this.cyc * 3 + this.align); return this.sl; }
+  get dot() { this.ppuRun(this.cyc * 3 + this.align); return this.dt; }
+
+  rgba(out) {
+    if (!(out instanceof Uint32Array)) out = out.buffer ? new Uint32Array(out.buffer, out.byteOffset, 61440) : new Uint32Array(out);
+    const fb = this.fb; for (let i = 0; i < 61440; i++) out[i] = RGBA[fb[i]];
+    return out;
+  }
+  warn(type, msg) {
+    if (!this.strict) return;
+    const key = type + ':' + this.opPc; let e = this.warnMap.get(key);
+    const ln = this.sl, dt = this.dt;
+    if (e !== undefined && this.warnings[e.i] === e) {
+      e.count++; e.lastFrame = this.frameCount;
+      if (dt < e.minDot) e.minDot = dt; if (dt > e.maxDot) e.maxDot = dt;
+      if (ln < e.minLine) e.minLine = ln; if (ln > e.maxLine) e.maxLine = ln;
+      return;
+    }
+    e = { type, frame: this.frameCount, line: ln, dot: dt, pc: this.opPc, msg, count: 1, lastFrame: this.frameCount, minDot: dt, maxDot: dt, minLine: ln, maxLine: ln, i: this.warnings.length };
+    Object.defineProperty(e, 'i', { enumerable: false });
+    this.warnMap.set(key, e); this.warnings.push(e);
+  }
+
+  // ------------------------------------------------------------------ CPU bus
+  rd(a) {
+    if (this.cyc >= this.dmaAt) this.runDma(a);
+    let v;
+    if (a < 0x2000) {
+      a &= 0x7ff; v = this.ram[a];
+      if (this.ramInit[a] === 0 && this.quiet === 0) this.warn('uninit-ram', 'read of RAM ' + hex(a, 4) + ' that was never written');
+    } else if (a >= 0x8000) {
+      const o = this.prgOff[a >> 13];
+      v = o < 0 ? this.bus : this.mem[o + (a & 0x1fff)];
+      if (a >= 0xfffa || this.prgHook !== 0) this.prgRead(a, v, o);
+    } else v = this.rdIO(a);
+    this.bus = v;
+    if (this.cyc >= this.syncAt) this.sync();
+    if (this.nmiLine !== this.nmiPrev) { if (this.nmiLine !== 0) this.nmiPend = 0x100; this.nmiPrev = this.nmiLine; }
+    this.pollA = this.pollB; this.pollB = this.nmiPend | this.irqLine;
+    this.cyc++;
+    return v;
+  }
+  rdq(a) { this.quiet = 1; const v = this.rd(a); this.quiet = 0; return v; }   // dummy read: same bus access, no "uninitialised" warning
+  wr(a, v) {
+    this.bus = v;
+    if (a < 0x2000) { a &= 0x7ff; this.ram[a] = v; this.ramInit[a] = 1; }
+    else this.wrIO(a, v);
+    if (this.cyc >= this.syncAt) this.sync();
+    if (this.nmiLine !== this.nmiPrev) { if (this.nmiLine !== 0) this.nmiPend = 0x100; this.nmiPrev = this.nmiLine; }
+    this.pollA = this.pollB; this.pollB = this.nmiPend | this.irqLine;
+    this.cyc++;
+  }
+  sync() {
+    this.ppuRun(this.cyc * 3 + OFF_INT + this.align);
+    if (this.cyc >= this.apuAt) this.apuRun(this.cyc);
+    this.updIrq(); this.calcSync();
+  }
+  updIrq() {
+    let l = 0;
+    if (this.fcIrq && this.cyc > this.fcIrqC) l |= 1;      // the line drops one cycle after the flag can be read
+    if (this.dmIrq) l |= 2;
+    if (this.mmcPend && this.mmcEn && this.pclk > this.mmcLineAt) l |= 4;
+    if (this.pcmIrq && this.m[0x10] & 0x80) l |= 8;
+    this.irqLine = l;
+  }
+  calcSync() {    // the next CPU cycle at which the PPU or APU may change something the CPU can feel. Early is fine, late is not.
+    if (this.slowOnly) { this.apuAt = this.syncAt = this.cyc; return; }     // reference mode: look every cycle
+    const pos = this.sl * 341 + this.dt;
+    let e = 241 * 341 + 1 - pos; if (e < 0) e += 262 * 341 - 1;
+    if (this.mapper === 5 && this.mmcEn) {
+      let q = INF;
+      if (this.mmcPend) q = this.irqLine & 4 ? (pos <= 240 * 341 + 9 ? 240 * 341 + 9 - pos : INF) : this.mmcLineAt - this.pclk;
+      else if (this.mmcCmp !== 0 && (this.ren | (this.pend & 1 && this.maskNext & 0x18))) {
+        const sl = this.sl, dt = this.dt;
+        if (sl > 240) q = (262 - sl) * 341 - dt + 3;       // the first line of the next picture; one less for the odd-frame skip.  Line 240 is woken at (241,1)
+        else if (sl < 240) q = dt <= 4 ? 4 - dt : sl < 239 ? 345 - dt : INF;
+        if (this.inFrame && q < INF) q = this.mmcCmp > this.mmcSc ? q + (this.mmcCmp - this.mmcSc - 1) * 341 : INF;
+      }
+      if (q < e) e = q;
+    }
+    // dot number pclk+e must be finished: cyc*3+OFF >= pclk+e+1
+    let c = Math.floor((this.pclk + e + 1 - OFF_INT - this.align + 2) / 3);
+    this.apuEvent();
+    if (this.apuAt < c) c = this.apuAt;
+    if (this.fcIrq && !(this.irqLine & 1) && this.fcIrqC + 1 < c) c = this.fcIrqC + 1;
+    this.syncAt = c;
+  }
+  prgRead(a, v, o) {
+    if (a >= 0xfffa) { if (a < 0xfffc && this.mapper === 5) { this.ppuRun(this.cyc * 3 + OFF_RD + this.align); this.mmcOut(1); this.updIrq(); this.calcSync(); } }
+    if (this.prgHook !== 0) {
+      if (o < 0) this.warn('open-bus', 'read of unmapped PRG RAM at ' + hex(a, 4));
+      else if (o >= this.prgSize) this.wramCheck(o + (a & 0x1fff) - this.prgSize, a);
+      if (this.mapper === 5 && a < 0xc000 && this.m[0x10] & 1) { this.apuRun(this.cyc); this.pcmWrite(v); }
+    }
+  }
+  wramCheck(i, a) { if (this.wramInit[i] === 0 && this.quiet === 0) this.warn('uninit-wram', 'read of PRG RAM ' + hex(a, 4) + ' (offset ' + hex(i, 5) + ') that was never written'); }
+
+  rdIO(a) {
+    if (a < 0x4000) return this.rdPpu(a & 7, a);
+    if (a < 0x4020) {
+      if (a === 0x4015) {
+        this.apuRun(this.cyc - 1);
+        const v = (this.p0.len ? 1 : 0) | (this.p1.len ? 2 : 0) | (this.trLen ? 4 : 0) | (this.noi.len ? 8 : 0) | (this.dmLeft ? 16 : 0) | (this.fcIrq ? 64 : 0) | (this.dmIrq ? 128 : 0) | this.bus & 32;
+        this.fcIrq = 0; this.updIrq(); this.calcSync();
+        return v;
+      }
+      if (a === 0x4016 || a === 0x4017) return this.rdJoy(a & 1);
+      if (this.quiet === 0) this.warn('open-bus', 'read of write-only register ' + hex(a, 4));
+      return this.bus;
+    }
+    if (a >= 0x6000) {
+      const o = this.prgOff[3];
+      if (o < 0) { if (this.quiet === 0) this.warn('open-bus', 'read of ' + hex(a, 4) + ', no RAM there'); return this.bus; }
+      this.wramCheck(o + (a & 0x1fff) - this.prgSize, a);
+      return this.mem[o + (a & 0x1fff)];
+    }
+    if (this.mapper === 5) return this.rdMmc(a);
+    if (this.quiet === 0) this.warn('open-bus', 'read of unmapped address ' + hex(a, 4));
+    return this.bus;
+  }
+  wrIO(a, v) {
+    if (a < 0x4000) { this.wrPpu(a & 7, v, a); return; }
+    if (a < 0x4020) {
+      if (a === 0x4014) {
+        this.oamPage = v << 8; this.oamAt = this.cyc + 1; if (this.oamAt < this.dmaAt) this.dmaAt = this.oamAt;
+        this.ppuRun(this.cyc * 3 + OFF_WR + this.align);
+        if (this.regLog !== null) this.log(a, v);
+        if (this.ren && (this.sl < 240 || this.sl === 261)) this.warn('dma-render', 'OAM DMA started while the PPU is rendering');
+        if (this.mapper === 5) { this.mmcOut(1); this.updIrq(); this.calcSync(); }
+      } else if (a === 0x4016) {
+        const s = v & 1;
+        if (this.strobe && !s) { this.sh0 = this.pad[0] & 255; this.sh1 = this.pad[1] & 255; }
+        this.strobe = s; this.joyC0 = this.joyC1 = -9;
+      } else if (a <= 0x4017) this.wrApu(a, v);
+      return;
+    }
+    if (a >= 0x6000 && this.prgRam[a >> 13]) {
+      const o = this.prgOff[a >> 13];
+      if (o < 0) this.warn('open-bus', 'write to ' + hex(a, 4) + ', no RAM there');
+      else if (this.mapper === 5 && (this.m[0x102] & 3) * 4 + (this.m[0x103] & 3) !== 9) this.warn('wram-protected', 'write to PRG RAM ' + hex(a, 4) + ' while $5102/$5103 protect it');
+      else { this.mem[o + (a & 0x1fff)] = v; this.wramInit[o + (a & 0x1fff) - this.prgSize] = 1; }
+      return;
+    }
+    if (this.mapper === 5) { if (a < 0x6000) this.wrMmc(a, v); else this.warn('rom-write', 'write of ' + hex(v, 2) + ' to PRG ROM ' + hex(a, 4)); return; }
+    if (a >= 0x8000 && this.mapper !== 0) { this.wrMapper(a, v); return; }
+    this.warn(a >= 0x8000 ? 'rom-write' : 'open-bus', 'write of ' + hex(v, 2) + ' to ' + hex(a, 4));
+  }
+  log(a, v) { this.regLog.push({ frame: this.frameCount, line: this.sl, dot: this.dt, pc: this.opPc, addr: a, val: v }); }
+  peek(a) {
+    a &= 0xffff;
+    if (a < 0x2000) return this.ram[a & 0x7ff];
+    if (a >= 0x6000) { const o = this.prgOff[a >> 13]; return o < 0 ? a >> 8 : this.mem[o + (a & 0x1fff)]; }
+    if (a < 0x4000 || a === 0x5204) this.ppuRun(this.cyc * 3 + this.align);     // only catches up, changes nothing
+    if (this.mapper === 5) {
+      if (a >= 0x5c00) return this.exMode >= 2 ? this.exram[a & 0x3ff] : a >> 8;
+      if (a === 0x5204) return (this.mmcPend ? 128 : 0) | (this.inFrame ? 64 : 0);
+      if (a === 0x5205) return this.m[0x205] * this.m[0x206] & 255;
+      if (a === 0x5206) return this.m[0x205] * this.m[0x206] >> 8;
+    }
+    if (a >= 0x2000 && a < 0x4000 && (a & 7) === 2) return (this.vbl ? 128 : 0) | (this.hit ? 64 : 0) | (this.ovf ? 32 : 0);
+    return a >> 8;
+  }
+
+  // ------------------------------------------------------------------ pads and DMA
+  rdJoy(n) {
+    const last = n ? this.joyC1 : this.joyC0, c = this.cyc;
+    if (n) this.joyC1 = c; else this.joyC0 = c;
+    let d;
+    if (this.strobe) d = this.pad[n] & 1;
+    else if (n) { if (last === c - 1) d = this.joyD1; else { d = this.sh1 & 1; this.sh1 = this.sh1 >> 1 | 0x80; } }   // back-to-back reads are one clock (/OE stays low)
+    else { if (last === c - 1) d = this.joyD0; else { d = this.sh0 & 1; this.sh0 = this.sh0 >> 1 | 0x80; } }
+    if (n) this.joyD1 = d; else this.joyD0 = d;
+    return this.bus & 0xe0 | d;
+  }
+  dmaTick() { // the tail of a bus cycle while the CPU is halted
+    if (this.cyc >= this.syncAt) this.sync();
+    if (this.nmiLine !== this.nmiPrev) { if (this.nmiLine !== 0) this.nmiPend = 0x100; this.nmiPrev = this.nmiLine; }
+    this.pollA = this.pollB; this.pollB = this.nmiPend | this.irqLine;
+    this.cyc++;
+  }
+  dmaRead(a) {
+    if (a < 0x2000) return this.ram[a & 0x7ff];
+    if (a >= 0x6000) { const o = this.prgOff[a >> 13]; return o < 0 ? this.bus : this.mem[o + (a & 0x1fff)]; }
+    return this.rdIO(a);
+  }
+  runDma(a) {   // called at the start of a read cycle; repeats that read while the DMA units have nothing to do
+    let dmcN = 0, oamOn = 0, oamHalt = 0, have = 0, idx = 0, val = 0, extra = 0;
+    const io = a >= 0x2000 && a < 0x6000;
+    if (this.strict && this.oamAt <= this.cyc) this.dmaSrcCheck();
+    while (true) {
+      const c = this.cyc, get = (c + this.apuAlign & 1) === 0;
+      if (this.oamAt <= c) { this.oamAt = INF; oamOn = 1; oamHalt = 0; idx = 0; have = 0; }
+      const dmc = this.dmcDmaAt <= c;
+      if (dmc) dmcN++;
+      if (dmc && this.dmcAbort) { this.dmcAbort = 0; this.dmcDmaAt = INF; dmcN = 0; if (!oamOn) { if (io) { this.quiet = 1; this.bus = this.rdIO(a); this.quiet = 0; } this.dmaTick(); break; } }
+      if (dmc && dmcN > 2 && get) {
+        // the DMC read
+        const b = this.dmaRead(this.dmCurAddr); this.bus = b; this.dmcDmaAt = INF; dmcN = 0;
+        this.dmaTick(); this.dmcGot(b);
+      } else if (oamOn && oamHalt && get) { val = this.dmaRead(this.oamPage | idx); this.bus = val; have = 1; this.dmaTick(); }
+      else if (oamOn && have && !get) { this.bus = val; this.wrPpu(4, val, 0x2004); have = 0; if (++idx === 256) oamOn = 0; this.dmaTick(); }
+      else {
+        if (io) { this.quiet = 1; this.bus = this.rdIO(a); this.quiet = 0; extra++; }
+        this.dmaTick();
+      }
+      if (oamOn) oamHalt = 1;
+      if (!oamOn && this.oamAt > this.cyc && this.dmcDmaAt > this.cyc && dmcN === 0) break;
+    }
+    if (extra && io) {
+      if (a === 0x4016 || a === 0x4017) this.warn('dmc-controller', 'DMC DMA hit a read of ' + hex(a, 4) + ': the pad loses one bit');
+      else if ((a & 0xe007) === 0x2007) this.warn('dmc-2007', 'DMC DMA hit a read of $2007: bytes are skipped');
+    }
+    this.dmaAt = Math.min(this.oamAt, this.dmcDmaAt);
+  }
+  dmaSrcCheck() {
+    const p = this.oamPage;
+    if (p < 0x2000) { for (let i = 0; i < 256; i++) if (!this.ramInit[(p | i) & 0x7ff]) { this.warn('uninit-dma', 'OAM DMA from page ' + hex(p >> 8, 2) + ' reads ' + hex(p | i, 4) + ' that was never written'); return; } }
+    else if (p >= 0x2000 && p < 0x6000) this.warn('dma-source', 'OAM DMA from ' + hex(p, 4));
+  }
+
+  // ------------------------------------------------------------------ PPU registers
+  setCtrl(v) {
+    this.ctrl = v; this.nmiEn = v >> 7; this.vinc = v & 4 ? 32 : 1; this.sprTab = (v & 8) << 9; this.bgTab = (v & 16) << 8; this.big = v >> 5 & 1;
+  }
+  applyMask(v) {
+    this.bgOn = v >> 3 & 1; this.sprOn = v >> 4 & 1; this.bgL = v >> 1 & 1; this.sprL = v >> 2 & 1;
+    const r = this.bgOn | this.sprOn;
+    if (this.ren && !r) { this.mmcCnt = 0; this.tail = 0; if (this.mapper === 5 && this.inFrame) this.inFrame = 0; }
+    this.ren = r;
+  }
+  palUpdate() {
+    const g = this.mask & 1 ? 0x30 : 0x3f, e = this.mask >> 5 << 6;
+    for (let i = 0; i < 32; i++) this.palOut[i] = this.palram[i] & g | e;
+  }
+  flush(end) {   // turn pixels colX..end-1 of the current line into colours
+    if (this.sl >= 240) return;
+    const o = this.sl << 8, fb = this.fb, ln = this.line, p = this.palOut;
+    if (end > 256) end = 256;
+    for (let x = this.colX; x < end; x++) fb[o + x] = p[ln[x]];
+    if (end > this.colX) this.colX = end;
+  }
+  rendering() { return this.ren !== 0 && (this.sl < 240 || this.sl === 261); }
+  ioSet(v, m) { // refresh the PPU's own open-bus latch
+    const f = this.frameCount; this.ioLatch = this.ioLatch & ~m | v & m;
+    for (let i = 0; i < 8; i++) if (m >> i & 1) this.ioTime[i] = f;
+  }
+  ioGet() { let v = this.ioLatch; for (let i = 0; i < 8; i++) if (this.frameCount - this.ioTime[i] > 36) v &= ~(1 << i); this.ioLatch = v; return v; }
+
+  rdPpu(r, a) {
+    this.ppuRun(this.cyc * 3 + OFF_RD + this.align);
+    let v;
+    if (r === 2) {
+      if (this.ovfDot !== 0 && this.dt > this.ovfDot && this.sl < 240) this.ovf = 1;
+      v = (this.vbl ? 128 : 0) | (this.hit ? 64 : 0) | (this.ovf ? 32 : 0);
+      if (this.sl === 241 && this.dt === 1) this.vblSup = 1;           // one dot too early: the flag is never set
+      this.vbl = 0; this.nmiLine = 0; this.w = 0;
+      if (a === 0x2002 && v & 128 && this.mapper === 5) this.mmcOut(0);
+      this.ioSet(v, 0xe0); return this.ioGet() & 0x1f | v;
+    }
+    if (r === 4) {
+      if (this.rendering()) v = this.oamBus();
+      else { v = this.oam[this.oamAddr]; if ((this.oamAddr & 3) === 2) v &= 0xe3; }
+      this.ioSet(v, 0xff); return v;
+    }
+    if (r === 7) {
+      if (this.lastR7 === this.cyc - 1) return this.ioGet();      // a read on the cycle right after a counted one is lost
+      this.lastR7 = this.cyc;
+      const va = this.v & 0x3fff;
+      if (this.rendering()) {
+        if (this.quiet === 0) this.warn('2007-render', '$2007 read while rendering');
+        v = this.rbuf; this.rbuf = this.ppuMem(0x2000 | va & 0xfff); this.incX(); this.incY(); this.ioSet(v, 0xff); return v;
+      }
+      if (va >= 0x3f00) { v = this.palram[va & 31] & (this.mask & 1 ? 0x30 : 0x3f) | this.ioGet() & 0xc0; this.rbuf = this.ppuMem(va - 0x1000); this.ioSet(v, 0x3f); }
+      else { v = this.rbuf; this.rbuf = this.ppuMem(va); this.ioSet(v, 0xff); }
+      this.v = this.v + this.vinc & 0x7fff;
+      return v;
+    }
+    if (this.quiet === 0) this.warn('open-bus', 'read of write-only PPU register ' + hex(a, 4));
+    return this.ioGet();
+  }
+  splitWarn(r, what) {   // a register write that changes the picture outside hblank
+    if (this.sl >= 240 || !this.ren) return;
+    const d = this.dt;
+    if (d >= 257 && d <= 320) return;
+    const late = d >= 321 || d <= 128;
+    this.warn(late ? 'split-late' : 'split-early', '$200' + r + ' write (' + what + ') ' + (late ? 'after hblank' : 'before hblank') + ' at line ' + this.sl + ' dot ' + d);
+  }
+  wrPpu(r, v, a) {
+    this.ppuRun(this.cyc * 3 + OFF_WR + this.align);
+    this.ioSet(v, 0xff);
+    if (this.regLog !== null && r !== 4 && r !== 7) this.log(a, v);
+    if (this.ready === 0 && (r < 2 || r === 5 || r === 6)) {
+      if (v !== 0) this.warn('ppu-warmup', 'write to $200' + r + ' is ignored: the PPU is still warming up');
+      if (this.mapper === 5) this.mmcSnoop(a, v);
+      return;
+    }
+    switch (r) {
+      case 0: {
+        const o = this.ctrl;
+        if ((o ^ v) & 3 && this.ren && this.sl < 240 && this.dt >= 256 && this.dt <= 258) this.warn('dot257-race', '$2000 write lands on dot 257 while the PPU copies the scroll: real consoles glitch this line');
+        this.setCtrl(v); this.t = this.t & ~0xc00 | (v & 3) << 10;
+        this.nmiLine = this.vbl & this.nmiEn;
+        if ((o ^ v) & 0x10) this.splitWarn(0, 'background pattern table');
+        if (this.mapper === 5) this.mmcSnoop(a, v);
+        this.calcSync(); break;
+      }
+      case 1:
+        this.flush(this.dt - 4);
+        if (this.strict && (this.mask ^ v) & 0x1e && this.sl < 240 && (this.ren || v & 0x18)) this.maskWarn(v);
+        this.mask = v; this.palUpdate();
+        this.maskNext = v; this.maskAt = this.pclk + MASK_DELAY; this.pend |= 1;
+        if (this.mapper === 5) this.mmcSnoop(a, v);
+        this.calcSync(); break;
+      case 3: this.oamAddr = v; break;
+      case 4:
+        if (this.rendering()) { this.oamAddr = this.oamAddr + 4 & 0xfc; this.warn('oam-render', 'OAM write while rendering is ignored'); }
+        else { this.oam[this.oamAddr] = v; this.oamAddr = this.oamAddr + 1 & 255; }
+        break;
+      case 5:
+        if (this.w === 0) {
+          if (this.ren && this.sl < 240 && this.dt >= 256 && this.dt <= 258 && (this.t & 31) !== v >> 3) this.warn('dot257-race', '$2005 write lands on dot 257 while the PPU copies the scroll');
+          if (this.fx !== (v & 7) && this.dt >= 1 && this.dt <= 256) this.splitWarn(5, 'fine X changes at once');
+          else if ((this.t & 31) !== v >> 3 && this.dt > 320) this.splitWarn(5, 'coarse X waits for the next line');
+          this.t = this.t & ~31 | v >> 3; this.fx = v & 7; this.w = 1;
+        } else { this.t = this.t & 0x0c1f | (v & 7) << 12 | (v & 0xf8) << 2; this.w = 0; }
+        break;
+      case 6:
+        if (this.w === 0) { this.t = this.t & 0xff | (v & 0x3f) << 8; this.w = 1; }
+        else {
+          this.t = this.t & 0x7f00 | v; this.w = 0;
+          if (this.ren) this.splitWarn(6, 'v is reloaded');
+          this.vNext = this.t; this.vAt = this.pclk + V_DELAY; this.pend |= 2;
+        }
+        break;
+      case 7: {
+        if (this.pend & 2) { this.v = this.vNext; this.pend &= ~2; }
+        const va = this.v & 0x3fff;
+        if (this.rendering()) { this.warn('2007-render', '$2007 write while rendering'); this.ppuPut(va, v); this.incX(); this.incY(); break; }
+        this.ppuPut(va, v); this.v = this.v + this.vinc & 0x7fff; break;
+      }
+    }
+  }
+  maskWarn(v) {
+    const on = (v & 0x18) !== 0, was = this.ren !== 0;
+    if (on !== was) this.warn(on ? 'render-on-midframe' : 'render-off-midframe', 'rendering switched ' + (on ? 'on' : 'off') + ' at line ' + this.sl + ' dot ' + this.dt + (on ? '' : ': may corrupt OAM on real PPUs unless it lands in dots 240-256 or hblank'));
+    else if (this.dt > 0 && this.dt <= 256) this.splitWarn(1, 'layers or left clip');
+  }
+  ppuMem(a) {
+    a &= 0x3fff;
+    if (a < 0x2000) return this.chr[this.dataSet()[a >> 10] + (a & 0x3ff)];
+    return this.vram[this.ntOff[a >> 10 & 3] + (a & 0x3ff)];
+  }
+  ppuPut(a, v) {
+    if (a >= 0x3f00) {
+      if (this.ren && this.sl < 240) this.warn('palette-render', 'palette write while rendering');
+      this.flush(this.dt - 4);
+      a &= 31; v &= 63; this.palram[a] = v; if ((a & 3) === 0) this.palram[a ^ 16] = v;
+      this.palUpdate(); return;
+    }
+    if (a < 0x2000) {
+      if (this.chrRam) this.chr[this.dataSet()[a >> 10] + (a & 0x3ff)] = v;
+      else this.warn('chr-write', 'write to CHR ROM ' + hex(a, 4));
+      return;
+    }
+    const o = this.ntOff[a >> 10 & 3];
+    if (o >= 0xc00) { this.warn('nt-write', 'write to nametable ' + hex(a, 4) + ' that is mapped to ' + (o === 0xc00 ? 'fill mode' : 'ExRAM in a non-nametable mode')); return; }
+    this.vram[o + (a & 0x3ff)] = v; if (o === 0x800) this.exInit[a & 0x3ff] = 1;
+  }
+  // banks seen through $2007 (and by every fetch outside an MMC5 frame): the set written last in 8x16 mode, $5120-7 otherwise
+  dataSet() { return this.mapper === 5 && this.mmcBig && (this.inFrame ? 1 : this.lastSet) ? this.chrB : this.chrA; }
+
+  // ------------------------------------------------------------------ PPU, dot by dot
+  incX() { const v = this.v; this.v = (v & 31) === 31 ? (v & ~31) ^ 0x400 : v + 1; }
+  incY() {
+    let v = this.v;
+    if ((v & 0x7000) !== 0x7000) v += 0x1000;
+    else {
+      v &= 0x0fff; const y = v & 0x3e0;
+      if (y === 0x3a0) v = v & ~0x3e0 ^ 0x800; else if (y === 0x3e0) v &= ~0x3e0; else v += 0x20;
+    }
+    this.v = v;
+  }
+  ppuRun(target) {      // finish every dot with a number below target
+    let n;
+    while ((n = target - this.pclk) > 0) {
+      if (this.pend !== 0 || this.slowOnly) { this.ppuDot(); continue; }
+      const sl = this.sl, dt = this.dt;
+      if (sl >= 240 && sl !== 261) {
+        let m;
+        if (sl === 241 && dt < 2) { if (dt === 1) { this.ppuDot(); continue; } m = 1; }
+        else if (sl === 240 && dt < 10) { if (dt === 9) { this.ppuDot(); continue; } m = 9 - dt; }
+        else m = 341 - dt;
+        this.skip(m < n ? m : n);
+        continue;
+      }
+      if (this.ren === 0) {
+        if (sl === 261 && dt < 2) { this.ppuDot(); continue; }
+        let m = 341 - dt; if (m > n) m = n;
+        if (sl < 240 && dt <= 256) {
+          const c = (this.v & 0x3f00) === 0x3f00 ? this.v & 31 : 0, from = dt === 0 ? 0 : dt - 1, to = dt + m - 1 < 256 ? dt + m - 1 : 256;
+          if (to > from) this.line.fill(c, from, to);
+          if (dt <= 256 && dt + m > 256) this.ovfDot = 0;
+        }
+        this.skip(m); continue;
+      }
+      if (dt >= 1 && dt <= 249 && (dt & 7) === 1 && n >= 8 && (dt !== 1 || (this.mapper !== 5 && sl !== 261))) {
+        const left = 257 - dt >> 3, k = n >> 3; this.bgTiles(k < left ? k : left); continue;
+      }
+      if (dt === 257 && n >= 64 && sl !== 261) {
+        this.at257(); for (let i = 0; i < this.sprCnt; i++) this.sprOne(i);
+        this.dt = 321; this.pclk += 64; continue;
+      }
+      if (dt === 321 && n >= 16) { this.preTiles(); continue; }
+      this.ppuDot();
+    }
+  }
+  skip(m) {
+    this.pclk += m; this.dt += m;
+    if (this.dt >= 341) this.lineEnd();
+  }
+  lineEnd() {
+    if (this.sl < 240) this.flush(256);
+    this.colX = 0; this.dt = 0;
+    if (++this.sl === 262) { this.sl = 0; this.odd ^= 1; }
+  }
+  at257() {     // hblank begins: horizontal scroll reload, sprite unit reset
+    this.v = this.v & ~0x41f | this.t & 0x41f;
+    this.oamAddr = 0;
+    if (this.sprAny) { this.spr.fill(0); this.sprAny = 0; }
+    if (this.evalDone === 0) this.sprCnt = 0;
+    this.evalDone = 0;
+    if (this.mapper === 5 && this.inFrame) { const y = this.splitY; this.splitY = y === 239 || y === 255 ? 0 : y + 1; }
+  }
+  ppuDot() {
+    if (this.pend !== 0) {
+      if (this.pend & 1 && this.pclk >= this.maskAt) { this.pend &= ~1; this.applyMask(this.maskNext); }
+      if (this.pend & 2 && this.pclk >= this.vAt) { this.pend &= ~2; this.v = this.vNext; }
+    }
+    const sl = this.sl, dt = this.dt;
+    if (sl < 240 || sl === 261) {
+      if (sl === 261) {
+        if (dt === 1) { this.vbl = 0; this.hit = 0; this.ovf = 0; this.nmiLine = 0; this.nmiPrev = 0; }
+        else if (dt === 0) this.ready = 1;
+      }
+      if (this.ren !== 0) this.renderDot(sl, dt);
+      else if (sl < 240 && dt >= 1 && dt <= 256) {
+        this.line[dt - 1] = (this.v & 0x3f00) === 0x3f00 ? this.v & 31 : 0;
+        if (dt === 256) this.ovfDot = 0;
+      }
+    } else if (sl === 241) {
+      if (dt === 1) {
+        if (this.vblSup === 0) { this.vbl = 1; this.nmiLine = this.nmiEn; }
+        this.vblSup = 0; this.frameDone = 1;
+      }
+    } else if (sl === 240 && dt === 9 && this.mapper === 5) {
+      // no PPU read for three CPU cycles: the frame is over.  A scanline IRQ nobody took is dropped here.
+      if (this.mmcPend && this.mmcEn) this.warn('irq-lost', 'MMC5 scanline IRQ was still pending when the picture ended');
+      this.mmcOut(1); this.updIrq();
+    }
+    this.pclk++;
+    if (++this.dt === 341) this.lineEnd();
+    else if (sl === 261 && dt === 339 && this.odd && this.mask & 0x18) { this.dummyNT(1); this.dt = 0; this.sl = 0; this.odd = 0; this.colX = 0; }
+  }
+  renderDot(sl, dt) {
+    if (dt === 0) return;
+    if (dt <= 256) {
+      if (sl < 240) {
+        if (dt === 65) this.evalSprites();
+        const x = dt - 1, i = this.fx + (x & 7);
+        let p = i < 8 ? this.cur >>> 28 - 4 * i & 15 : this.nxt >>> 60 - 4 * i & 15;
+        if (!this.bgOn || (x < 8 && !this.bgL)) p = 0;
+        const s = this.sprOn && (x > 7 || this.sprL) ? this.spr[x] : 0;
+        if (s !== 0) {
+          if (p === 0) p = s & 31;
+          else { if (s & 64 && x !== 255 && this.bgOn) this.hit = 1; if (!(s & 32)) p = s & 31; }
+        }
+        this.line[x] = p;
+        if (dt === 256 && this.ovfDot !== 0) { this.ovf = 1; this.ovfDot = 0; }
+      } else if (dt === 1 && this.oamAddr >= 8) this.warn('oamaddr', 'OAMADDR is ' + hex(this.oamAddr, 2) + ' when rendering starts: real PPUs copy 8 bytes over sprites 0-1');
+      this.fetchDot(sl, dt, (dt >> 3) + 2);
+      if (dt === 256) this.incY();
+      return;
+    }
+    if (dt <= 320) {
+      if (dt === 257) this.at257();
+      if ((dt & 7) === 0) this.sprOne((dt - 264) >> 3);
+      if (sl === 261 && dt >= 280 && dt <= 304) this.v = this.v & 0x041f | this.t & 0x7be0;
+      if (dt === 320) this.oamAddr = 0;
+      return;
+    }
+    if (dt <= 336) { this.fetchDot(sl, dt, dt < 329 ? 0 : 1); return; }
+    if (dt === 338) this.dummyNT(0); else if (dt === 340) this.dummyNT(1);
+  }
+  fetchDot(sl, dt, tile) {
+    switch (dt & 7) {
+      case 2: this.fetchNT(tile, sl); break;
+      case 4:
+        if (dt === 4 && this.mapper === 5 && sl < 240) this.mmcDetect(sl);
+        this.fetchAT(tile); break;
+      case 6: this.ptL = this.fetchPT(0, tile, sl); break;
+      case 0: {
+        this.ptH = this.fetchPT(8, tile, sl);
+        const lo = SPREAD[this.ptL], hi = SPREAD[this.ptH];
+        this.cur = this.nxt; this.nxt = lo | hi << 1 | Math.imul(lo | hi, this.atB << 2);
+        this.incX();
+      }
+    }
+  }
+  // the two nametable reads at the end of a line. which: 0 = dot 338, 1 = dot 340
+  dummyNT(which) {
+    const a = this.v & 0xfff;
+    if (which === 0) { this.mmcCnt = 0; this.tail = 1; } else if (a === this.mmcLast) this.mmcCnt++; else this.mmcCnt = 0;
+    this.mmcLast = a;
+  }
+  fetchNT(tile, sl) {
+    const v = this.v;
+    if (this.mapper === 5) {
+      if (tile === 2) { const a = v & 0xfff; if (a === this.mmcLast) this.mmcCnt++; else this.mmcCnt = 0; }
+      this.sub = 0;
+      if (this.inFrame && this.mmcSub) {
+        if (this.splitOn && this.exMode < 2 && (this.splitR ? tile >= this.splitT : tile < this.splitT)) {
+          this.sub = 2; this.ntB = this.exram[this.splitY >> 3 << 5 | tile & 31]; return;
+        }
+        if (this.exMode === 1) { this.sub = 1; this.ext = this.exram[v & 0x3ff]; }
+      }
+    }
+    this.ntB = this.vram[this.ntOff[v >> 10 & 3] + (v & 0x3ff)];
+  }
+  fetchAT(tile) {
+    if (this.sub === 1) { this.atB = this.ext >> 6; return; }
+    if (this.sub === 2) {
+      const y = this.splitY, x = tile & 31;
+      this.atB = this.exram[0x3c0 | y >> 5 << 3 | x >> 2] >> ((y >> 4 & 1) << 2 | (x >> 1 & 1) << 1) & 3; return;
+    }
+    const v = this.v;
+    this.atB = this.vram[this.ntOff[v >> 10 & 3] + (0x3c0 | v >> 4 & 0x38 | v >> 2 & 7)] >> (v >> 4 & 4 | v & 2) & 3;
+  }
+  fetchPT(plane, tile, sl) {
+    const f = this.v >> 12 & 7;
+    if (this.sub === 1) return this.chr[((this.m[0x130] & 3) << 18 | (this.ext & 63) << 12 | this.ntB << 4 | plane | f) & this.chrMask];
+    if (this.sub === 2) {
+      if ((this.splitY ^ f) & 7) this.warnSplit();
+      return this.chr[(this.m[0x202] << 12 | this.ntB << 4 | plane | (this.splitCL ? f : this.splitY & 7)) & this.chrMask];
+    }
+    const a = this.bgTab | this.ntB << 4 | plane | f;
+    if (this.mapper === 5) {
+      // line 0, first tile fetched after dot 0: the MMC5 still thinks "sprites" (measured by krzysiobal)
+      const set = sl === 0 && tile === 2 && this.inFrame ? this.chrA : this.dataSet();
+      return this.chr[set[a >> 10] + (a & 0x3ff)];
+    }
+    return this.chr[this.chrA[a >> 10] + (a & 0x3ff)];
+  }
+  warnSplit() { if (!this.finewarn) { this.finewarn = 1; this.warn('split-finey', 'the fine Y of the MMC5 vertical split differs from the PPU\'s: Nintendo boards (CL mode) show rolled tiles, only SL-wired boards and emulators get it right'); } }
+
+  bgTiles(k) {          // whole tiles, dots dt .. dt+8k-1, dt = 1 mod 8.  Same result as renderDot, faster
+    let v = this.v, cur = this.cur, nxt = this.nxt, dt = this.dt;
+    const sl = this.sl, vis = sl < 240, line = this.line, spr = this.spr, fx4 = this.fx << 2;
+    const vram = this.vram, ntOff = this.ntOff, chr = this.chr, bgTab = this.bgTab, bgOn = this.bgOn, sprOn = this.sprOn;
+    const set = this.dataSet(), subOn = this.mapper === 5 && this.inFrame && this.mmcSub && (this.exMode === 1 || (this.splitOn && this.exMode < 2)) ? 1 : 0;
+    let nb = 0, at = 0, pl = 0, ph = 0;
+    this.pclk += k << 3;
+    for (; k > 0; k--) {
+      if (vis) {
+        if (dt === 65) this.evalSprites();
+        const x = dt - 1;
+        let w = fx4 === 0 ? cur : cur << fx4 | nxt >>> 32 - fx4;
+        if (!bgOn || (x === 0 && !this.bgL)) w = 0;
+        if (this.sprAny && sprOn && (x !== 0 || this.sprL)) {
+          for (let i = 0; i < 8; i++) {
+            let p = w >>> 28 - (i << 2) & 15; const s = spr[x + i];
+            if (s !== 0) {
+              if (p === 0) p = s & 31;
+              else { if (s & 64 && x + i !== 255) this.hit = 1; if (!(s & 32)) p = s & 31; }
+            }
+            line[x + i] = p;
+          }
+        } else {
+          line[x] = w >>> 28; line[x + 1] = w >>> 24 & 15; line[x + 2] = w >>> 20 & 15; line[x + 3] = w >>> 16 & 15;
+          line[x + 4] = w >>> 12 & 15; line[x + 5] = w >>> 8 & 15; line[x + 6] = w >>> 4 & 15; line[x + 7] = w & 15;
+        }
+      }
+      if (subOn) {
+        this.v = v; const tile = (dt >> 3) + 2;
+        this.fetchNT(tile, sl); this.fetchAT(tile); pl = this.fetchPT(0, tile, sl); ph = this.fetchPT(8, tile, sl); nb = this.ntB; at = this.atB;
+      } else {
+        const nt = ntOff[v >> 10 & 3]; nb = vram[nt + (v & 0x3ff)]; const a = bgTab | nb << 4 | v >> 12 & 7, p = set[a >> 10] + (a & 0x3ff);
+        at = vram[nt + (0x3c0 | v >> 4 & 0x38 | v >> 2 & 7)] >> (v >> 4 & 4 | v & 2) & 3;
+        pl = chr[p]; ph = chr[p + 8];
+      }
+      const lo = SPREAD[pl], hi = SPREAD[ph];
+      cur = nxt; nxt = lo | hi << 1 | Math.imul(lo | hi, at << 2);
+      v = (v & 31) === 31 ? (v & ~31) ^ 0x400 : v + 1;
+      dt += 8;
+    }
+    this.v = v; this.cur = cur; this.nxt = nxt; this.dt = dt; this.ntB = nb; this.atB = at; this.ptL = pl; this.ptH = ph;
+    if (dt === 257) { if (vis && this.ovfDot !== 0) { this.ovf = 1; this.ovfDot = 0; } this.incY(); }
+  }
+  preTiles() {
+    const sl = this.sl;
+    for (let i = 0; i < 2; i++) {
+      this.fetchNT(i, sl); this.fetchAT(i);
+      const lo = SPREAD[this.ptL = this.fetchPT(0, i, sl)], hi = SPREAD[this.ptH = this.fetchPT(8, i, sl)];
+      this.cur = this.nxt; this.nxt = lo | hi << 1 | Math.imul(lo | hi, this.atB << 2); this.incX();
+    }
+    this.pclk += 16; this.dt = 337;
+  }
+
+  evalSprites() {   // dots 65-256 for the next line, done at once; only the overflow flag needs its exact dot
+    const sl = this.sl, h = this.big ? 16 : 8, oam = this.oam, sec = this.sec, a0 = this.oamAddr;
+    let c = 0, dot = 65, a = a0; this.spr0 = 0; this.ovfDot = 0; this.evalDone = 1;
+    for (; a < 256; a += 4) {
+      const y = oam[a], d = sl - y;
+      if (d >= 0 && d < h) {
+        if (c === 8) break;
+        const o = c << 2; sec[o] = y; sec[o + 1] = oam[a + 1 & 255]; sec[o + 2] = oam[a + 2 & 255]; sec[o + 3] = oam[a + 3 & 255];
+        if (a === a0) this.spr0 = 1;
+        c++; dot += 8;
+        if (c === 8) { a += 4; break; }
+      } else dot += 2;
+    }
+    this.sprCnt = c;
+    if (c === 8) {
+      let n = a >> 2, m = a & 3;
+      while (n < 64) {              // the hardware bug: once 8 are found it walks diagonally through OAM
+        const d = sl - oam[n << 2 | m];
+        if (d >= 0 && d < h) { this.ovfDot = dot; break; }
+        n++; m = m + 1 & 3; dot += 2;
+      }
+    }
+  }
+  oamBus() {        // what $2004 shows while the PPU is busy with sprites
+    const dt = this.dt;
+    if (dt <= 64) return 0xff;
+    if (dt > 320 || dt === 0) return this.sec[0];
+    if (dt > 256) { const n = dt - 257 >> 3, k = Math.min(3, dt - 257 & 7); return n < this.sprCnt ? this.sec[n << 2 | k] : 0xff; }
+    const h = this.big ? 16 : 8, oam = this.oam; let d = 65, a = this.oamAddr, c = 0;
+    while (d <= dt && a < 256) {
+      const y = oam[a], r = this.sl - y, inr = r >= 0 && r < h && c < 8, len = inr ? 8 : 2;
+      if (dt < d + len) return oam[a + (dt - d >> 1) & 255];
+      d += len; if (inr) c++; a += 4;
+    }
+    return oam[a & 255];
+  }
+  sprOne(n) {       // pattern fetch of one sprite, drawn into the line buffer for the next line
+    if (n >= this.sprCnt || this.sl === 261) return;
+    const o = n << 2, sec = this.sec, at = sec[o + 2], x = sec[o + 3];
+    let t = sec[o + 1], row = this.sl - sec[o], a;
+    if (this.big) {
+      row &= 15; if (at & 128) row = 15 - row;
+      a = (t & 1) << 12 | (t & 0xfe) << 4 | (row & 8) << 1 | row & 7;
+    } else { row &= 7; if (at & 128) row = 7 - row; a = this.sprTab | t << 4 | row; }
+    const set = this.mapper === 5 && this.mmcBig && !this.inFrame && this.lastSet ? this.chrB : this.chrA;
+    const p = set[a >> 10] + (a & 0x3ff);
+    let lo = this.chr[p], hi = this.chr[p + 8];
+    if ((lo | hi) === 0) return;
+    if (at & 64) { lo = REV[lo]; hi = REV[hi]; }
+    const base = 16 | (at & 3) << 2 | at & 32 | (n === 0 && this.spr0 ? 64 : 0), spr = this.spr;
+    this.sprAny = 1;
+    for (let i = 0; i < 8; i++) {
+      const c = lo >> 7 - i & 1 | (hi >> 7 - i & 1) << 1;
+      if (c !== 0 && x + i < 256 && spr[x + i] === 0) spr[x + i] = base | c;
+    }
+  }
+
+  // ------------------------------------------------------------------ MMC5
+  mmcOut(ack) { this.inFrame = 0; this.mmcSc = 0; this.mmcCnt = 0; this.finewarn = 0; if (ack) this.mmcPend = 0; }
+  mmcDetect(sl) {   // dot 4: the read after three equal nametable reads
+    if (this.mmcCnt !== 2) {
+      if (this.tail) this.warn('mmc5-missed-line', 'the MMC5 did not see the start of line ' + sl + ' (v changed between dots 337 and 2): its scanline counter is now one behind');
+      this.tail = 0; return;
+    }
+    this.tail = 0; this.mmcCnt = 0;
+    if (this.inFrame === 0) {
+      this.inFrame = 1; this.mmcSc = 0; this.mmcPend = 0; this.splitY = this.m[0x201];
+      if (this.strict) this.line0Check();
+      return;
+    }
+    this.mmcSc++;
+    if (this.mmcSc === this.mmcCmp && this.mmcCmp !== 0) { this.mmcPend = 1; this.mmcLineAt = this.pclk + this.mmcIrqDelay; }
+  }
+  line0Check() {    // tiles 0-2 of line 0 are fetched before the MMC5 is in frame, so none of its background tricks apply to them
+    if (this.sl !== 0) return;
+    const l = [];
+    if (this.exMode === 1) l.push('extended attributes');
+    if (this.splitOn && this.exMode < 2 && !this.splitR && this.splitT > 0) l.push('the vertical split');
+    if (this.mmcBig && this.lastSet === 0) l.push('the 8x16 background banks ($5128-$512B were not written last)');
+    if (l.length) this.warn('mmc5-line0', 'on the real chip ' + l.join(', ') + ' do not reach the first three tiles (24 pixels) of scanline 0');
+  }
+  mmcSnoop(a, v) {
+    if (a === 0x2000) { this.mmcBig = v >> 5 & 1; if (!this.mmcBig) this.lastSet = 0; }
+    else if (a === 0x2001) {
+      const on = v & 0x18 ? 1 : 0;
+      if (!on) this.mmcOut(0); else if (!this.mmcSub) { this.mmcOut(1); this.updIrq(); if (this.strict) this.mmcInitCheck(); }
+      this.mmcSub = on;
+    }
+  }
+  mmcInitCheck() {
+    const l = [0x5100, 0x5101, 0x5104, 0x5105, 0x5200, 0x5204].filter(a => !this.mW[a - 0x5000]);
+    if (this.mmcBig ? !(this.mW[0x127] && this.mW[0x12b]) : !this.mW[0x127]) l.push(this.mmcBig ? 0x512b : 0x5127);
+    if (l.length) this.warn('mmc5-uninit', 'rendering starts but these MMC5 registers were never written: ' + l.map(a => hex(a, 4)).join(' '));
+  }
+  fillPage() { const c = this.m[0x107] & 3; this.vram.fill(this.m[0x106], 0xc00, 0xfc0); this.vram.fill(c * 0x55, 0xfc0, 0x1000); }
+  mapNT5() {
+    const v = this.m[0x105];
+    for (let i = 0; i < 4; i++) { const s = v >> i * 2 & 3; this.ntOff[i] = s === 2 ? this.exMode < 2 ? 0x800 : 0x1000 : s << 10; }
+  }
+  wramOff(b) {
+    const s = this.wramSize, k = b & 3, hi = b & 4;
+    let o;
+    if (s === 0) return -1;
+    if (s <= 8192) o = hi ? -1 : 0;
+    else if (s <= 16384) o = hi ? 0x2000 : 0;
+    else if (s <= 32768) o = hi ? -1 : k << 13;
+    else if (s <= 65536) o = (b & 7) << 13;
+    else o = (b & 15) << 13;
+    return o < 0 ? -1 : this.prgSize + o;
+  }
+  mapPrg5() {
+    const m = this.m, off = this.prgOff, ram = this.prgRam, mode = m[0x100] & 3, mask = this.prgSize - 1;
+    const set = (pg, reg, sub, rom) => {     // sub: low bank bits that come from the CPU address
+      const r = m[reg]; let b = r & 0x7f;
+      if (sub === 1) b = b & 0x7e | pg & 1; else if (sub === 3) b = b & 0x7c | pg & 3;
+      if (rom || r & 0x80) { off[pg] = (b << 13) & mask; ram[pg] = 0; } else { off[pg] = this.wramOff(b); ram[pg] = 1; }
+    };
+    off[3] = this.wramOff(m[0x113]); ram[3] = 1;
+    if (mode === 0) for (let i = 4; i < 8; i++) set(i, 0x117, 3, true);
+    else {
+      if (mode === 3) { set(4, 0x114, 0, false); set(5, 0x115, 0, false); } else { set(4, 0x115, 1, false); set(5, 0x115, 1, false); }
+      if (mode === 1) { set(6, 0x117, 1, true); set(7, 0x117, 1, true); } else { set(6, 0x116, 0, false); set(7, 0x117, 0, true); }
+    }
+    this.prgHook = ram[4] | ram[5] | ram[6] | m[0x10] & 1;
+  }
+  mapChr5() {
+    const c = this.creg, A = this.chrA, B = this.chrB, mode = this.m[0x101] & 3, k = this.chrMask;
+    for (let i = 0; i < 8; i++) {
+      let a, b;
+      if (mode === 3) { a = c[i] << 10; b = c[8 + (i & 3)] << 10; }
+      else if (mode === 2) { a = c[i | 1] >> 1 << 11 | (i & 1) << 10; b = c[8 + (i & 2 | 1)] >> 1 << 11 | (i & 1) << 10; }
+      else if (mode === 1) { a = c[i | 3] >> 2 << 12 | (i & 3) << 10; b = c[11] >> 2 << 12 | (i & 3) << 10; }
+      else { a = c[7] >> 3 << 13 | i << 10; b = c[11] >> 3 << 13 | i << 10; }
+      A[i] = a & k; B[i] = b & k;
+    }
+  }
+  rdMmc(a) {
+    if (a >= 0x5c00) {
+      const i = a & 0x3ff;
+      if (this.exMode < 2) { if (this.quiet === 0) this.warn('exram-read', 'ExRAM read in mode ' + this.exMode + ' returns open bus'); return this.bus; }
+      if (this.strict) {
+        this.ppuRun(this.cyc * 3 + OFF_RD + this.align);
+        if (this.exInit[i] === 0 && this.quiet === 0) this.warn('uninit-exram', 'read of ExRAM ' + hex(a, 4) + ' that was never written');
+      }
+      return this.exram[i];
+    }
+    switch (a) {
+      case 0x5010: { this.apuRun(this.cyc); const v = (this.pcmIrq && this.m[0x10] & 0x80 ? 0x80 : 0) | 1 | this.bus & 0x7e; this.pcmIrq = 0; this.updIrq(); return v; }
+      case 0x5015: this.apuRun(this.cyc); return (this.p2.len ? 1 : 0) | (this.p3.len ? 2 : 0) | this.bus & 0xfc;
+      case 0x5204: {
+        this.ppuRun(this.cyc * 3 + OFF_RD + this.align);
+        const v = (this.mmcPend ? 128 : 0) | (this.inFrame ? 64 : 0);
+        this.mmcPend = 0; this.updIrq(); this.calcSync(); return v;       // bits 0-5 read as 0 here; the wiki does not define them
+      }
+      case 0x5205: return this.m[0x205] * this.m[0x206] & 255;
+      case 0x5206: return this.m[0x205] * this.m[0x206] >> 8;
+    }
+    if (this.quiet === 0) this.warn('open-bus', 'read of ' + hex(a, 4) + ', not a readable MMC5 register');
+    return this.bus;
+  }
+  wrMmc(a, v) {
+    if (a < 0x5016) { this.wrMmcAudio(a, v); return; }
+    this.ppuRun(this.cyc * 3 + OFF_WR + this.align);
+    if (a >= 0x5c00) {
+      const i = a & 0x3ff, md = this.exMode;
+      if (md === 3) { this.warn('exram-write', 'ExRAM write in mode 3 (read only) is ignored'); return; }
+      if (md < 2 && !this.inFrame) { this.warn('exram-write', 'ExRAM write in mode ' + md + ' outside rendering stores 0'); v = 0; }
+      this.exram[i] = v; this.exInit[i] = 1; return;
+    }
+    const i = a - 0x5000;
+    if (this.regLog !== null) this.log(a, v);
+    this.mW[i] = 1;
+    if (a >= 0x5120 && a <= 0x512b) {
+      const k = a - 0x5120, mode = this.m[0x101] & 3, up = this.m[0x130] & 3;
+      this.creg[k] = (mode === 3 ? up << 8 | v : mode === 2 ? (up << 9 | v << 1 | v & 1) : mode === 1 ? v << 2 | v & 1 : v << 3 | v & 1) & 0x3ff;
+      if (k < 8) this.lastSet = 0; else if (this.mmcBig) this.lastSet = 1;
+      this.mapChr5(); return;
+    }
+    switch (a) {
+      case 0x5100: this.m[i] = v & 3; this.mapPrg5(); break;
+      case 0x5101: this.m[i] = v & 3; this.mapChr5(); break;
+      case 0x5102: case 0x5103: this.m[i] = v & 3; break;
+      case 0x5104: this.m[i] = v & 3; this.exMode = v & 3; this.mapNT5(); break;
+      case 0x5105: this.m[i] = v; this.mapNT5(); break;
+      case 0x5106: case 0x5107: this.m[i] = v; this.fillPage(); break;
+      case 0x5113: case 0x5114: case 0x5115: case 0x5116: case 0x5117: this.m[i] = v; this.mapPrg5(); break;
+      case 0x5130: this.m[i] = this.hasHi ? v & 3 : 0; break;
+      case 0x5200: this.m[i] = v; this.splitOn = this.hasSplit ? v >> 7 : 0; this.splitR = v >> 6 & 1; this.splitT = v & 31; break;
+      case 0x5201: if (this.inFrame && this.splitOn && v !== this.m[i]) this.warn('split-scroll', '$5201 is only taken over at the start of the next frame'); this.m[i] = v; break;
+      case 0x5202: this.m[i] = v; break;
+      case 0x5203:
+        this.m[i] = v; this.mmcCmp = v; this.calcSync();
+        break;
+      case 0x5204: this.mmcEn = v >> 7; this.updIrq(); this.calcSync(); break;
+      case 0x5205: case 0x5206: this.m[i] = v; break;
+      case 0x5207: case 0x5208: case 0x5209: case 0x520a: this.warn('mmc5a', hex(a, 4) + ' exists only on the MMC5A and is not emulated'); break;
+      default: this.warn('open-bus', 'write to ' + hex(a, 4) + ', not an MMC5 register');
+    }
+  }
+
+  // ------------------------------------------------------------------ small mappers (for test ROMs)
+  mapAll() {
+    if (this.mapper === 5) { this.mapPrg5(); this.mapChr5(); this.mapNT5(); return; }
+    const off = this.prgOff, n = this.prgSize - 1, b16 = (pg, b) => { off[pg] = (b << 14) & n; off[pg + 1] = ((b << 14) & n) + 0x2000; };
+    off[3] = this.wramSize ? this.prgSize : -1; this.prgRam[3] = this.wramSize ? 1 : 0;
+    let nt = this.hdrVert ? 0x44 : 0x50, c0 = 0, c1 = 0x1000;
+    if (this.mapper === 1) {
+      const c = this.m1ctl, p = this.m1p & 15; nt = [0, 0x55, 0x44, 0x50][c & 3];
+      if ((c & 8) === 0) { b16(4, p & 14); b16(6, p | 1); } else if (c & 4) { b16(4, p); b16(6, 15); } else { b16(4, 0); b16(6, p); }
+      if (c & 16) { c0 = this.m1c0 << 12; c1 = this.m1c1 << 12; } else { c0 = (this.m1c0 & 30) << 12; c1 = c0 | 0x1000; }
+    } else { b16(4, this.mapper === 2 ? this.bank : 0); b16(6, 255); if (this.mapper === 3) { c0 = this.bank << 13; c1 = c0 | 0x1000; } }
+    for (let i = 0; i < 4; i++) { this.chrA[i] = c0 + (i << 10) & this.chrMask; this.chrA[i + 4] = c1 + (i << 10) & this.chrMask; this.ntOff[i] = (nt >> i * 2 & 3) << 10; }
+  }
+  wrMapper(a, v) {
+    this.ppuRun(this.cyc * 3 + OFF_WR + this.align);
+    if (this.mapper === 1) {
+      const c = this.m1last; this.m1last = this.cyc; if (c === this.cyc - 1) return;
+      if (v & 128) { this.m1sh = 16; this.m1ctl |= 12; this.mapAll(); return; }
+      const f = this.m1sh & 1; this.m1sh = this.m1sh >> 1 | (v & 1) << 4;
+      if (!f) return;
+      const r = this.m1sh; this.m1sh = 16;
+      if (a < 0xa000) this.m1ctl = r; else if (a < 0xc000) this.m1c0 = r; else if (a < 0xe000) this.m1c1 = r; else this.m1p = r;
+    } else this.bank = v;
+    this.mapAll();
+  }
+
+  // ------------------------------------------------------------------ APU
+  fcSched() { this.fcNext = this.fcBase + (this.fcMode ? FC5[this.fcStep] : FC4[this.fcStep]); }
+  apuEvent() {
+    let e = INF;
+    if (this.fcMode === 0 && this.fcInh === 0 && this.fcIrq === 0) { e = this.fcStep < 3 ? this.fcBase + FC4[3] : this.fcNext; if (this.fcReset < INF && this.fcReset < e) e = this.fcReset; }
+    else if (this.fcReset < INF) e = this.fcReset;
+    if (this.dmLeft > 0 && this.dmFull) { const d = this.dmNext + (this.dmBits - 1) * this.dmPer; if (d < e) e = d; }
+    this.apuAt = e;
+  }
+  quarter() {
+    this.p0.env(); this.p1.env(); this.noi.env();
+    if (this.trRel) this.trLin = this.trLoad; else if (this.trLin) this.trLin--;
+    if (!this.trCtl) this.trRel = 0;
+  }
+  half(c) {
+    const p0 = this.p0, p1 = this.p1, no = this.noi;
+    this.lenClk = c; this.lenPre = (p0.len ? 1 : 0) | (p1.len ? 2 : 0) | (this.trLen ? 4 : 0) | (no.len ? 8 : 0);
+    if (p0.len && !p0.halt) p0.len--; if (p1.len && !p1.halt) p1.len--; if (this.trLen && !this.trCtl) this.trLen--; if (no.len && !no.halt) no.len--;
+    p0.sweep(); p1.sweep();
+  }
+  apuRun(to) {          // everything that happens at cycles <= to
+    while (this.apuCyc <= to) {
+      let t = to, k = 0;
+      if (this.fcNext <= t) { t = this.fcNext; k = 1; }
+      if (this.fcReset <= t) { t = this.fcReset; k = 2; }
+      if (this.mapper === 5 && this.mmcAud <= t) { t = this.mmcAud; k = 3; }
+      if (t >= this.apuCyc) this.synth(t);
+      this.apuCyc = t;
+      if (k === 0) { this.apuCyc = to + 1; break; }
+      if (k === 1) {
+        const s = this.fcStep;
+        if (this.fcMode === 0) {
+          if (s === 0 || s === 2) this.quarter(); else if (s === 1 || s === 4) { this.quarter(); this.half(t); }
+          if (s >= 3 && this.fcInh === 0 && this.fcIrq === 0) { this.fcIrq = 1; this.fcIrqC = t; }
+          if (s === 5) { this.fcStep = 0; this.fcBase += FC4[5]; } else this.fcStep = s + 1;
+        } else {
+          if (s === 0 || s === 2) this.quarter(); else if (s === 1 || s === 3) { this.quarter(); this.half(t); }
+          if (s === 4) { this.fcStep = 0; this.fcBase += FC5[4]; } else this.fcStep = s + 1;
+        }
+        this.fcSched();
+      } else if (k === 2) {
+        this.fcReset = INF; this.fcMode = this.fcResetMode; this.fcStep = 0; this.fcBase = t; this.fcSched();
+        if (this.fcMode) { this.quarter(); this.half(t); }
+      } else {
+        this.mmcAud += 7424; const a = this.p2, b = this.p3;
+        a.env(); b.env(); if (a.len && !a.halt) a.len--; if (b.len && !b.halt) b.len--;
+      }
+    }
+  }
+  skipTo(next, per, to) { return next > to ? next : next + (Math.floor((to - next) / per) + 1) * per; }
+  synth(to) {           // run the sound channels up to and including cycle `to`
+    if (!this.audioOn) { while (this.dmNext <= to) { const t = this.dmNext; this.dmNext += this.dmPer; this.dmcTick(t); } return; }
+    const p0 = this.p0, p1 = this.p1, p2 = this.p2, p3 = this.p3, no = this.noi, m5 = this.mapper === 5;
+    const v0 = p0.level(), v1 = p1.level(), v2 = m5 ? p2.level() : 0, v3 = m5 ? p3.level() : 0;
+    const vn = no.len ? no.cvol ? no.vol : no.envDec : 0, tOn = this.trLen > 0 && this.trLin > 0 && this.trPer > 1;
+    const s0 = 2 * (p0.per + 1), s1 = 2 * (p1.per + 1), s2 = 2 * (p2.per + 1), s3 = 2 * (p3.per + 1), st = this.trPer + 1, sn = this.noP;
+    const from = this.apuCyc - 1;
+    // idle channels only keep their phase
+    if (!v0) { const n = this.skipTo(p0.next, s0, to); p0.seq = p0.seq - (n - p0.next) / s0 & 7; p0.next = n; }
+    if (!v1) { const n = this.skipTo(p1.next, s1, to); p1.seq = p1.seq - (n - p1.next) / s1 & 7; p1.next = n; }
+    if (m5 && !v2) { const n = this.skipTo(p2.next, s2, to); p2.seq = p2.seq - (n - p2.next) / s2 & 7; p2.next = n; }
+    if (m5 && !v3) { const n = this.skipTo(p3.next, s3, to); p3.seq = p3.seq - (n - p3.next) / s3 & 7; p3.next = n; }
+    if (!vn) this.noNext = this.skipTo(this.noNext, sn, to);
+    if (!tOn) this.trNext = this.skipTo(this.trNext, st, to);
+    if (p0.next <= from) p0.next = from + 1; if (p1.next <= from) p1.next = from + 1; if (p2.next <= from) p2.next = from + 1; if (p3.next <= from) p3.next = from + 1;
+    let n0 = v0 ? p0.next : INF, n1 = v1 ? p1.next : INF, n2 = v2 ? p2.next : INF, n3 = v3 ? p3.next : INF, nn = vn ? this.noNext : INF, nt = tOn ? this.trNext : INF, nd = this.dmNext;
+    let o0 = v0 * DUTY[p0.duty << 3 | p0.seq], o1 = v1 * DUTY[p1.duty << 3 | p1.seq], o2 = v2 * DUTY[p2.duty << 3 | p2.seq], o3 = v3 * DUTY[p3.duty << 3 | p3.seq];
+    let on = this.noLfsr & 1 ? 0 : vn, ot = TRI[this.trSeq];
+    const pcm = m5 ? this.pcm * PCM_STEP : 0, g = this.expGain;
+    let t = from + 1;
+    while (true) {
+      let mix = PULSE_MIX[o0 + o1] + TND_MIX[ot << 11 | on << 7 | this.dmOut];
+      if (m5) mix -= g * (PULSE_MIX[o2 + o3] + pcm);
+      if (mix !== this.mixLast) { this.blep(t, mix - this.mixLast); this.mixLast = mix; }
+      t = n0; if (n1 < t) t = n1; if (n2 < t) t = n2; if (n3 < t) t = n3; if (nn < t) t = nn; if (nt < t) t = nt; if (nd < t) t = nd;
+      if (t > to) break;
+      if (n0 === t) { p0.seq = p0.seq - 1 & 7; n0 += s0; o0 = v0 * DUTY[p0.duty << 3 | p0.seq]; }
+      if (n1 === t) { p1.seq = p1.seq - 1 & 7; n1 += s1; o1 = v1 * DUTY[p1.duty << 3 | p1.seq]; }
+      if (n2 === t) { p2.seq = p2.seq - 1 & 7; n2 += s2; o2 = v2 * DUTY[p2.duty << 3 | p2.seq]; }
+      if (n3 === t) { p3.seq = p3.seq - 1 & 7; n3 += s3; o3 = v3 * DUTY[p3.duty << 3 | p3.seq]; }
+      if (nt === t) { this.trSeq = this.trSeq + 1 & 31; nt += st; ot = TRI[this.trSeq]; }
+      if (nn === t) { const l = this.noLfsr; this.noLfsr = l >> 1 | ((l ^ l >> (this.noMode ? 6 : 1)) & 1) << 14; nn += sn; on = this.noLfsr & 1 ? 0 : vn; }
+      if (nd === t) { this.dmNext = nd += this.dmPer; this.dmcTick(t); }
+    }
+    if (v0) p0.next = n0; if (v1) p1.next = n1; if (v2) p2.next = n2; if (v3) p3.next = n3; if (vn) this.noNext = nn; if (tOn) this.trNext = nt;
+  }
+  blep(t, d) {
+    const pos = this.sPos + t * this.ratio, i = Math.floor(pos), acc = this.acc;
+    const k = Math.floor((pos - i) * PHASES) * TAPS;
+    if (i < 0 || i + TAPS > ACC_LEN) return;
+    for (let j = 0; j < TAPS; j++) acc[i + j] += d * KERNEL[k + j];
+  }
+  drain(out) {          // integrate, filter and hand out the finished samples
+    const n = Math.min(ACC_LEN - TAPS, Math.floor(this.sPos + this.cyc * this.ratio));
+    if (n <= 0) return 0;
+    const acc = this.acc; let s = this.integ, hp = this.hp, hi = this.hpIn, lp = this.lp;
+    if (out === null) out = new Float32Array(n);
+    for (let i = 0; i < n; i++) { s += acc[i]; hp = this.hpK * (hp + s - hi); hi = s; lp += this.lpK * (hp - lp); out[i] = lp; }
+    this.integ = s; this.hp = hp; this.hpIn = hi; this.lp = lp;
+    acc.copyWithin(0, n); acc.fill(0, ACC_LEN - n); this.sPos -= n;
+    return n;
+  }
+  takeAudio() {
+    this.apuRun(this.cyc - 1);
+    const n = Math.max(0, Math.min(ACC_LEN - TAPS, Math.floor(this.sPos + this.cyc * this.ratio))), out = new Float32Array(n);
+    if (n > 0) this.drain(out);
+    return out;
+  }
+
+  dmcTick(t) {
+    if (!this.dmSil) {
+      if (this.dmSh & 1) { if (this.dmOut <= 125) this.dmOut += 2; } else if (this.dmOut >= 2) this.dmOut -= 2;
+    }
+    this.dmSh >>= 1;
+    if (--this.dmBits === 0) {
+      this.dmBits = 8;
+      if (this.dmFull) { this.dmSil = 0; this.dmSh = this.dmBuf; this.dmFull = 0; if (this.dmLeft > 0) this.dmcAsk(t + 1, 1); }
+      else this.dmSil = 1;
+    }
+  }
+  dmcAsk(c, put) {      // ask for a DMC DMA; it tries to halt on the first put (reload) or get (load) cycle from c on
+    if ((c + this.apuAlign & 1) !== put) c++;
+    this.dmcDmaAt = c; if (c < this.dmaAt) this.dmaAt = c;
+  }
+  dmcGot(b) {
+    this.apuRun(this.cyc - 1); this.dmBuf = b; this.dmFull = 1;
+    if (this.dmLeft > 0) {
+      this.dmCurAddr = this.dmCurAddr === 0xffff ? 0x8000 : this.dmCurAddr + 1;
+      if (--this.dmLeft === 0) { if (this.dmLoop) { this.dmCurAddr = this.dmAddr; this.dmLeft = this.dmLen; } else if (this.dmIrqEn) this.dmIrq = 1; }
+    }
+    this.updIrq(); this.calcSync();
+  }
+  wrPulse(p, r, v, bit) {
+    if (r === 0) { p.duty = v >> 6; p.halt = v >> 5 & 1; p.cvol = v >> 4 & 1; p.vol = v & 15; }
+    else if (r === 1) { p.swEn = v >> 7; p.swPer = v >> 4 & 7; p.swNeg = v >> 3 & 1; p.swShift = v & 7; p.swRel = 1; }
+    else if (r === 2) p.per = p.per & 0x700 | v;
+    else { p.per = p.per & 0xff | (v & 7) << 8; p.seq = 0; p.envStart = 1; if (p.en && this.lenOk(bit)) p.len = LEN[v >> 3]; }
+  }
+  lenOk(bit) { return !(bit && this.lenClk === this.cyc && this.lenPre & bit); }     // a reload on the very cycle of a length clock is lost
+  wrApu(a, v) {
+    this.apuRun(this.cyc);
+    if (a < 0x4004) this.wrPulse(this.p0, a & 3, v, 1);
+    else if (a < 0x4008) this.wrPulse(this.p1, a & 3, v, 2);
+    else switch (a) {
+      case 0x4008: this.trCtl = v >> 7; this.trLoad = v & 127; break;
+      case 0x400a: this.trPer = this.trPer & 0x700 | v; break;
+      case 0x400b: this.trPer = this.trPer & 0xff | (v & 7) << 8; this.trRel = 1; if (this.trEn && this.lenOk(4)) this.trLen = LEN[v >> 3]; break;
+      case 0x400c: this.noi.halt = v >> 5 & 1; this.noi.cvol = v >> 4 & 1; this.noi.vol = v & 15; break;
+      case 0x400e: this.noP = NOISE_PER[v & 15]; this.noMode = v >> 7; break;
+      case 0x400f: this.noi.envStart = 1; if (this.noi.en && this.lenOk(8)) this.noi.len = LEN[v >> 3]; break;
+      case 0x4010: this.dmIrqEn = v >> 7; this.dmLoop = v >> 6 & 1; this.dmPer = DMC_PER[v & 15]; if (!this.dmIrqEn) this.dmIrq = 0; break;
+      case 0x4011: this.dmOut = v & 127; break;
+      case 0x4012: this.dmAddr = 0xc000 | v << 6; break;
+      case 0x4013: this.dmLen = v << 4 | 1; break;
+      case 0x4015:
+        this.p0.en = v & 1; this.p1.en = v >> 1 & 1; this.trEn = v >> 2 & 1; this.noi.en = v >> 3 & 1;
+        if (!this.p0.en) this.p0.len = 0; if (!this.p1.en) this.p1.len = 0; if (!this.trEn) this.trLen = 0; if (!this.noi.en) this.noi.len = 0;
+        this.dmIrq = 0;
+        if (v & 16) {
+          if (this.dmLeft === 0) {
+            this.dmCurAddr = this.dmAddr; this.dmLeft = this.dmLen;
+            if (!this.dmFull && this.dmcDmaAt === INF) this.dmcAsk(this.cyc + 3, 0);
+          }
+        } else {
+          this.dmLeft = 0;
+          if (this.dmcDmaAt < INF) {       // stopped just before a scheduled DMA
+            if (this.dmcDmaAt <= this.cyc + 3) this.dmcAbort = 1; else { this.dmcDmaAt = INF; this.dmaAt = this.oamAt; }
+          } else if (this.dmFull && this.dmBits === 1) { const d = this.dmNext + 1; if (d - this.cyc <= 3) { this.dmcAsk(d, 1); this.dmcAbort = 1; } }
+        }
+        break;
+      case 0x4017:
+        this.fcLast = v; this.fcInh = v >> 6 & 1; if (this.fcInh) this.fcIrq = 0;
+        this.fcResetMode = v >> 7; this.fcReset = this.cyc + (this.cyc + this.apuAlign & 1 ? 2 : 3); break;
+    }
+    this.updIrq(); this.calcSync();
+  }
+  pcmWrite(v) { if (v === 0) this.pcmIrq = 1; else { this.pcmIrq = 0; this.pcm = v; } this.updIrq(); }
+  wrMmcAudio(a, v) {
+    this.apuRun(this.cyc);
+    if (a < 0x5004) { if (a !== 0x5001) this.wrPulse(this.p2, a & 3, v, 0); if (a === 0x5003 && this.p2.en) this.p2.len = LEN[v >> 3] & 254; }
+    else if (a < 0x5008) { if (a !== 0x5005) this.wrPulse(this.p3, a & 3, v, 0); if (a === 0x5007 && this.p3.en) this.p3.len = LEN[v >> 3] & 254; }
+    else if (a === 0x5010) { this.m[0x10] = v; this.mapPrg5(); this.updIrq(); }
+    else if (a === 0x5011) { if (!(this.m[0x10] & 1)) this.pcmWrite(v); }
+    else if (a === 0x5015) { this.p2.en = v & 1; this.p3.en = v >> 1 & 1; if (!this.p2.en) this.p2.len = 0; if (!this.p3.en) this.p3.len = 0; }
+    else this.warn('open-bus', 'write to ' + hex(a, 4) + ', not an MMC5 register');
+  }
+
+  // ------------------------------------------------------------------ CPU
+  getP(b) { return this.fc | (this.fz ? 2 : 0) | this.fi << 2 | this.fd << 3 | b << 4 | 32 | this.fv << 6 | (this.fn ? 128 : 0); }
+  setP(v) { this.fc = v & 1; this.fz = v >> 1 & 1; this.fi = v >> 2 & 1; this.fd = v >> 3 & 1; this.fv = v >> 6 & 1; this.fn = v & 128; }
+  push(v) { const s = this.s; this.wr(0x100 | s, v); if (s === 0) this.warn('stack-wrap', 'push at S=$00: the stack wrapped'); this.s = s - 1 & 255; }
+  pull() { const s = this.s = this.s + 1 & 255; if (s === 0) this.warn('stack-wrap', 'pull at S=$FF: the stack wrapped'); return this.rd(0x100 | s); }
+  nz(v) { this.fn = v & 128; this.fz = v === 0 ? 1 : 0; return v; }
+  interrupt() {
+    this.rdq(this.pc); this.rdq(this.pc);
+    this.push(this.pc >> 8); this.push(this.pc & 255); this.push(this.getP(0));
+    this.vector();
+  }
+  vector() {            // cycles 6 and 7; an NMI that arrived by the end of cycle 4 takes the sequence over
+    let a = 0xfffe;
+    if (this.pollA & 0x100) {
+      a = 0xfffa; this.nmiPend = 0; this.pollB &= 0xff;
+      if (this.nmiActive) this.warn('nmi-reentry', 'NMI arrived while the previous NMI handler had not returned');
+      this.nmiActive = 1; this.nmiS = this.s;
+    }
+    const lo = this.rd(a); this.fi = 1; this.ip = 1; this.pc = lo | this.rd(a + 1) << 8;
+  }
+  imm() { const v = this.rd(this.pc); this.pc = this.pc + 1 & 0xffff; return v; }
+  abs() { const l = this.imm(); return l | this.imm() << 8; }
+  zpi(i) { const a = this.imm(); this.rdq(a); return a + i & 255; }
+  ari(i) { const b = this.abs(), a = b + i & 0xffff; if ((a ^ b) & 0xff00) this.rdq(b & 0xff00 | a & 255); return a; }       // read: extra cycle only when a page is crossed
+  awi(i) { const b = this.abs(), a = b + i & 0xffff; this.rdq(b & 0xff00 | a & 255); return a; }                              // write / modify: always
+  izx() { const z = this.zpi(this.x), l = this.rd(z); return l | this.rd(z + 1 & 255) << 8; }
+  izp() { const z = this.imm(), l = this.rd(z); return l | this.rd(z + 1 & 255) << 8; }
+  iry() { const b = this.izp(), a = b + this.y & 0xffff; if ((a ^ b) & 0xff00) this.rdq(b & 0xff00 | a & 255); return a; }
+  iwy() { const b = this.izp(), a = b + this.y & 0xffff; this.rdq(b & 0xff00 | a & 255); return a; }
+  adc(v) { const a = this.a, r = a + v + this.fc; this.fc = r >> 8; this.fv = (~(a ^ v) & (a ^ r)) >> 7 & 1; this.a = this.nz(r & 255); }
+  cmp(r, v) { const d = r - v; this.fc = d >= 0 ? 1 : 0; this.nz(d & 255); }
+  asl(v) { this.fc = v >> 7; return this.nz(v << 1 & 255); }
+  lsr(v) { this.fc = v & 1; return this.nz(v >> 1); }
+  rol(v) { const c = this.fc; this.fc = v >> 7; return this.nz(v << 1 & 255 | c); }
+  ror(v) { const c = this.fc; this.fc = v & 1; return this.nz(v >> 1 | c << 7); }
+  bit(v) { this.fn = v & 128; this.fv = v >> 6 & 1; this.fz = (this.a & v) === 0 ? 1 : 0; }
+  modify(a, k) {
+    let v = this.rd(a); this.wr(a, v);
+    switch (k) { case 0: v = this.asl(v); break; case 1: v = this.rol(v); break; case 2: v = this.lsr(v); break; case 3: v = this.ror(v); break; case 6: v = this.nz(v - 1 & 255); break; default: v = this.nz(v + 1 & 255); }
+    this.wr(a, v); return v;
+  }
+  branch(c) {
+    const o = this.imm();
+    if (!c) return;
+    const p = this.pollA, pc = this.pc, t = pc + (o << 24 >> 24) & 0xffff;    // p: lines before the operand fetch
+    this.rdq(pc);
+    if ((t ^ pc) & 0xff00) { this.rdq(pc & 0xff00 | t & 255); this.pollA |= p; } else this.pollA = p;
+    this.pc = t;
+  }
+  step() {
+    const pc = this.pc;
+    if (this.onExec !== null) this.onExec(pc);
+    this.opPc = pc;
+    if (pc < 0x8000 && this.strict) this.warn('exec-low', 'code runs at ' + hex(pc, 4));
+    const op = this.rd(pc);
+    if (this.jam) return;
+    this.pc = pc + 1 & 0xffff;
+    switch (op) {
+      // loads and stores
+      case 0xa9: this.a = this.nz(this.imm()); break;
+      case 0xa5: this.a = this.nz(this.rd(this.imm())); break;
+      case 0xb5: this.a = this.nz(this.rd(this.zpi(this.x))); break;
+      case 0xad: this.a = this.nz(this.rd(this.abs())); break;
+      case 0xbd: this.a = this.nz(this.rd(this.ari(this.x))); break;
+      case 0xb9: this.a = this.nz(this.rd(this.ari(this.y))); break;
+      case 0xa1: this.a = this.nz(this.rd(this.izx())); break;
+      case 0xb1: this.a = this.nz(this.rd(this.iry())); break;
+      case 0xa2: this.x = this.nz(this.imm()); break;
+      case 0xa6: this.x = this.nz(this.rd(this.imm())); break;
+      case 0xb6: this.x = this.nz(this.rd(this.zpi(this.y))); break;
+      case 0xae: this.x = this.nz(this.rd(this.abs())); break;
+      case 0xbe: this.x = this.nz(this.rd(this.ari(this.y))); break;
+      case 0xa0: this.y = this.nz(this.imm()); break;
+      case 0xa4: this.y = this.nz(this.rd(this.imm())); break;
+      case 0xb4: this.y = this.nz(this.rd(this.zpi(this.x))); break;
+      case 0xac: this.y = this.nz(this.rd(this.abs())); break;
+      case 0xbc: this.y = this.nz(this.rd(this.ari(this.x))); break;
+      case 0x85: this.wr(this.imm(), this.a); break;
+      case 0x95: this.wr(this.zpi(this.x), this.a); break;
+      case 0x8d: this.wr(this.abs(), this.a); break;
+      case 0x9d: this.wr(this.awi(this.x), this.a); break;
+      case 0x99: this.wr(this.awi(this.y), this.a); break;
+      case 0x81: this.wr(this.izx(), this.a); break;
+      case 0x91: this.wr(this.iwy(), this.a); break;
+      case 0x86: this.wr(this.imm(), this.x); break;
+      case 0x96: this.wr(this.zpi(this.y), this.x); break;
+      case 0x8e: this.wr(this.abs(), this.x); break;
+      case 0x84: this.wr(this.imm(), this.y); break;
+      case 0x94: this.wr(this.zpi(this.x), this.y); break;
+      case 0x8c: this.wr(this.abs(), this.y); break;
+      // arithmetic and logic
+      case 0x69: this.adc(this.imm()); break;
+      case 0x65: this.adc(this.rd(this.imm())); break;
+      case 0x75: this.adc(this.rd(this.zpi(this.x))); break;
+      case 0x6d: this.adc(this.rd(this.abs())); break;
+      case 0x7d: this.adc(this.rd(this.ari(this.x))); break;
+      case 0x79: this.adc(this.rd(this.ari(this.y))); break;
+      case 0x61: this.adc(this.rd(this.izx())); break;
+      case 0x71: this.adc(this.rd(this.iry())); break;
+      case 0xe9: this.adc(this.imm() ^ 255); break;
+      case 0xe5: this.adc(this.rd(this.imm()) ^ 255); break;
+      case 0xf5: this.adc(this.rd(this.zpi(this.x)) ^ 255); break;
+      case 0xed: this.adc(this.rd(this.abs()) ^ 255); break;
+      case 0xfd: this.adc(this.rd(this.ari(this.x)) ^ 255); break;
+      case 0xf9: this.adc(this.rd(this.ari(this.y)) ^ 255); break;
+      case 0xe1: this.adc(this.rd(this.izx()) ^ 255); break;
+      case 0xf1: this.adc(this.rd(this.iry()) ^ 255); break;
+      case 0x29: this.a = this.nz(this.a & this.imm()); break;
+      case 0x25: this.a = this.nz(this.a & this.rd(this.imm())); break;
+      case 0x35: this.a = this.nz(this.a & this.rd(this.zpi(this.x))); break;
+      case 0x2d: this.a = this.nz(this.a & this.rd(this.abs())); break;
+      case 0x3d: this.a = this.nz(this.a & this.rd(this.ari(this.x))); break;
+      case 0x39: this.a = this.nz(this.a & this.rd(this.ari(this.y))); break;
+      case 0x21: this.a = this.nz(this.a & this.rd(this.izx())); break;
+      case 0x31: this.a = this.nz(this.a & this.rd(this.iry())); break;
+      case 0x09: this.a = this.nz(this.a | this.imm()); break;
+      case 0x05: this.a = this.nz(this.a | this.rd(this.imm())); break;
+      case 0x15: this.a = this.nz(this.a | this.rd(this.zpi(this.x))); break;
+      case 0x0d: this.a = this.nz(this.a | this.rd(this.abs())); break;
+      case 0x1d: this.a = this.nz(this.a | this.rd(this.ari(this.x))); break;
+      case 0x19: this.a = this.nz(this.a | this.rd(this.ari(this.y))); break;
+      case 0x01: this.a = this.nz(this.a | this.rd(this.izx())); break;
+      case 0x11: this.a = this.nz(this.a | this.rd(this.iry())); break;
+      case 0x49: this.a = this.nz(this.a ^ this.imm()); break;
+      case 0x45: this.a = this.nz(this.a ^ this.rd(this.imm())); break;
+      case 0x55: this.a = this.nz(this.a ^ this.rd(this.zpi(this.x))); break;
+      case 0x4d: this.a = this.nz(this.a ^ this.rd(this.abs())); break;
+      case 0x5d: this.a = this.nz(this.a ^ this.rd(this.ari(this.x))); break;
+      case 0x59: this.a = this.nz(this.a ^ this.rd(this.ari(this.y))); break;
+      case 0x41: this.a = this.nz(this.a ^ this.rd(this.izx())); break;
+      case 0x51: this.a = this.nz(this.a ^ this.rd(this.iry())); break;
+      case 0xc9: this.cmp(this.a, this.imm()); break;
+      case 0xc5: this.cmp(this.a, this.rd(this.imm())); break;
+      case 0xd5: this.cmp(this.a, this.rd(this.zpi(this.x))); break;
+      case 0xcd: this.cmp(this.a, this.rd(this.abs())); break;
+      case 0xdd: this.cmp(this.a, this.rd(this.ari(this.x))); break;
+      case 0xd9: this.cmp(this.a, this.rd(this.ari(this.y))); break;
+      case 0xc1: this.cmp(this.a, this.rd(this.izx())); break;
+      case 0xd1: this.cmp(this.a, this.rd(this.iry())); break;
+      case 0xe0: this.cmp(this.x, this.imm()); break;
+      case 0xe4: this.cmp(this.x, this.rd(this.imm())); break;
+      case 0xec: this.cmp(this.x, this.rd(this.abs())); break;
+      case 0xc0: this.cmp(this.y, this.imm()); break;
+      case 0xc4: this.cmp(this.y, this.rd(this.imm())); break;
+      case 0xcc: this.cmp(this.y, this.rd(this.abs())); break;
+      case 0x24: this.bit(this.rd(this.imm())); break;
+      case 0x2c: this.bit(this.rd(this.abs())); break;
+      // read-modify-write
+      case 0x0a: this.rdq(this.pc); this.a = this.asl(this.a); break;
+      case 0x2a: this.rdq(this.pc); this.a = this.rol(this.a); break;
+      case 0x4a: this.rdq(this.pc); this.a = this.lsr(this.a); break;
+      case 0x6a: this.rdq(this.pc); this.a = this.ror(this.a); break;
+      case 0x06: this.modify(this.imm(), 0); break;
+      case 0x16: this.modify(this.zpi(this.x), 0); break;
+      case 0x0e: this.modify(this.abs(), 0); break;
+      case 0x1e: this.modify(this.awi(this.x), 0); break;
+      case 0x26: this.modify(this.imm(), 1); break;
+      case 0x36: this.modify(this.zpi(this.x), 1); break;
+      case 0x2e: this.modify(this.abs(), 1); break;
+      case 0x3e: this.modify(this.awi(this.x), 1); break;
+      case 0x46: this.modify(this.imm(), 2); break;
+      case 0x56: this.modify(this.zpi(this.x), 2); break;
+      case 0x4e: this.modify(this.abs(), 2); break;
+      case 0x5e: this.modify(this.awi(this.x), 2); break;
+      case 0x66: this.modify(this.imm(), 3); break;
+      case 0x76: this.modify(this.zpi(this.x), 3); break;
+      case 0x6e: this.modify(this.abs(), 3); break;
+      case 0x7e: this.modify(this.awi(this.x), 3); break;
+      case 0xc6: this.modify(this.imm(), 6); break;
+      case 0xd6: this.modify(this.zpi(this.x), 6); break;
+      case 0xce: this.modify(this.abs(), 6); break;
+      case 0xde: this.modify(this.awi(this.x), 6); break;
+      case 0xe6: this.modify(this.imm(), 7); break;
+      case 0xf6: this.modify(this.zpi(this.x), 7); break;
+      case 0xee: this.modify(this.abs(), 7); break;
+      case 0xfe: this.modify(this.awi(this.x), 7); break;
+      // registers and flags
+      case 0xaa: this.rdq(this.pc); this.x = this.nz(this.a); break;
+      case 0xa8: this.rdq(this.pc); this.y = this.nz(this.a); break;
+      case 0x8a: this.rdq(this.pc); this.a = this.nz(this.x); break;
+      case 0x98: this.rdq(this.pc); this.a = this.nz(this.y); break;
+      case 0xba: this.rdq(this.pc); this.x = this.nz(this.s); break;
+      case 0x9a: this.rdq(this.pc); this.s = this.x; break;
+      case 0xe8: this.rdq(this.pc); this.x = this.nz(this.x + 1 & 255); break;
+      case 0xc8: this.rdq(this.pc); this.y = this.nz(this.y + 1 & 255); break;
+      case 0xca: this.rdq(this.pc); this.x = this.nz(this.x - 1 & 255); break;
+      case 0x88: this.rdq(this.pc); this.y = this.nz(this.y - 1 & 255); break;
+      case 0x18: this.rdq(this.pc); this.fc = 0; break;
+      case 0x38: this.rdq(this.pc); this.fc = 1; break;
+      case 0xb8: this.rdq(this.pc); this.fv = 0; break;
+      case 0xd8: this.rdq(this.pc); this.fd = 0; break;
+      case 0xf8: this.rdq(this.pc); this.fd = 1; break;
+      case 0x58: this.rdq(this.pc); this.fi = 0; break;
+      case 0x78: this.rdq(this.pc); this.fi = 1; break;
+      case 0xea: this.rdq(this.pc); break;
+      // stack and jumps
+      case 0x48: this.rdq(this.pc); this.push(this.a); break;
+      case 0x08: this.rdq(this.pc); this.push(this.getP(1)); break;
+      case 0x68: this.rdq(this.pc); this.rdq(0x100 | this.s); this.a = this.nz(this.pull()); break;
+      case 0x28: this.rdq(this.pc); this.rdq(0x100 | this.s); this.setP(this.pull()); break;
+      case 0x4c: this.pc = this.abs(); break;
+      case 0x6c: { const p = this.abs(), l = this.rd(p); this.pc = l | this.rd(p & 0xff00 | p + 1 & 255) << 8; break; }
+      case 0x20: { const l = this.imm(); this.rdq(0x100 | this.s); this.push(this.pc >> 8); this.push(this.pc & 255); this.pc = l | this.rd(this.pc) << 8; break; }
+      case 0x60: { this.rdq(this.pc); this.rdq(0x100 | this.s); const l = this.pull(), h = this.pull(); this.pc = l | h << 8; this.rdq(this.pc); this.pc = this.pc + 1 & 0xffff; break; }
+      case 0x40: {
+        this.rdq(this.pc); if (this.nmiActive && this.s === this.nmiS) this.nmiActive = 0;
+        this.rdq(0x100 | this.s); this.setP(this.pull()); this.ip = this.fi;
+        const l = this.pull(); this.pc = l | this.pull() << 8; break;
+      }
+      case 0x00:
+        this.warn('brk', 'BRK at ' + hex(pc, 4));
+        this.rdq(this.pc); this.pc = this.pc + 1 & 0xffff; this.push(this.pc >> 8); this.push(this.pc & 255); this.push(this.getP(1));
+        this.vector(); return;
+      case 0x10: this.branch(!this.fn); break;
+      case 0x30: this.branch(this.fn); break;
+      case 0x50: this.branch(!this.fv); break;
+      case 0x70: this.branch(this.fv); break;
+      case 0x90: this.branch(!this.fc); break;
+      case 0xb0: this.branch(this.fc); break;
+      case 0xd0: this.branch(!this.fz); break;
+      case 0xf0: this.branch(this.fz); break;
+      default: this.illegal(op, pc);
+    }
+    const q = this.pollA;
+    if (q !== 0 && ((q & 0x100) !== 0 || this.ip === 0)) this.interrupt();
+    this.ip = this.fi;
+  }
+  illegal(op, pc) {
+    this.warn('illegal', 'illegal opcode ' + hex(op, 2) + ' at ' + hex(pc, 4));
+    const lo = op & 31, y = (op & 0xc0) === 0x80;       // SAX/LAX-style ops index with Y where others use X
+    if ((op & 3) === 3) {
+      const k = op >> 5;
+      if (lo === 0x0b) {
+        const v = this.imm();
+        switch (k) {
+          case 0: case 1: this.a = this.nz(this.a & v); this.fc = this.a >> 7; return;                   // ANC
+          case 2: this.a = this.lsr(this.a & v); return;                                                  // ALR
+          case 3: { const t = this.a & v; this.a = this.nz(t >> 1 | this.fc << 7); this.fc = this.a >> 6 & 1; this.fv = (this.a >> 6 ^ this.a >> 5) & 1; return; }   // ARR
+          case 4: this.a = this.nz((this.a | 0xee) & this.x & v); return;                                 // XAA, unstable
+          case 5: this.a = this.x = this.nz((this.a | 0xff) & v); return;                                 // LXA, unstable
+          case 6: { const t = (this.a & this.x) - v; this.fc = t >= 0 ? 1 : 0; this.x = this.nz(t & 255); return; }  // AXS
+          default: this.adc(v ^ 255); return;
+        }
+      }
+      if (lo === 0x1b && (k === 4 || k === 5)) {
+        if (k === 5) { const v = this.rd(this.ari(this.y)) & this.s; this.a = this.x = this.s = this.nz(v); return; }          // LAS
+        this.s = this.a & this.x; this.shx(this.y, this.s); return;                                                           // TAS
+      }
+      if (k === 4 && (lo === 0x13 || lo === 0x1f)) { if (lo === 0x1f) this.shx(this.y, this.a & this.x); else { const b = this.izp(); this.shs(b, this.y, this.a & this.x); } return; }
+      const w = k !== 5; let a;
+      switch (lo) {
+        case 0x03: a = this.izx(); break;
+        case 0x07: a = this.imm(); break;
+        case 0x0f: a = this.abs(); break;
+        case 0x13: a = w ? this.iwy() : this.iry(); break;
+        case 0x17: a = this.zpi(y ? this.y : this.x); break;
+        case 0x1b: a = w ? this.awi(this.y) : this.ari(this.y); break;
+        default: a = w ? this.awi(this.x) : this.ari(this.y);
+      }
+      if (k === 4) { this.wr(a, this.a & this.x); return; }                       // SAX
+      if (k === 5) { this.a = this.x = this.nz(this.rd(a)); return; }             // LAX
+      const v = this.modify(a, k);
+      if (k === 0) this.a = this.nz(this.a | v); else if (k === 1) this.a = this.nz(this.a & v); else if (k === 2) this.a = this.nz(this.a ^ v);
+      else if (k === 3) this.adc(v); else if (k === 6) this.cmp(this.a, v); else this.adc(v ^ 255);
+      return;
+    }
+    if (op === 0x9c) { this.shx(this.x, this.y); return; }
+    if (op === 0x9e) { this.shx(this.y, this.x); return; }
+    if ((op & 31) === 0x12 || (op & 0x9f) === 0x02) { this.jam = 1; this.pc = pc; this.warn('jam', 'the CPU stopped at ' + hex(pc, 4)); return; }
+    // NOPs with an operand
+    switch (lo) {
+      case 0x00: case 0x02: case 0x09: this.imm(); break;
+      case 0x04: this.rdq(this.imm()); break;
+      case 0x0c: this.rdq(this.abs()); break;
+      case 0x14: this.rdq(this.zpi(this.x)); break;
+      case 0x1c: this.rdq(this.ari(this.x)); break;
+      default: this.rdq(this.pc);
+    }
+  }
+  shx(i, r) { this.shs(this.abs(), i, r); }
+  shs(b, i, r) { let a = b + i & 0xffff; this.rdq(b & 0xff00 | a & 255); const v = r & (b >> 8) + 1; if ((a ^ b) & 0xff00) a = a & 255 | v << 8; this.wr(a, v & 255); }
+}
+
+
+NES.PALETTE = PALETTE;
+const RGBA = new Uint32Array(512);
+for (let i = 0; i < 512; i++) {
+  const c = parseInt(PALETTE[i & 63].slice(1), 16), e = i >> 6, k = 0.746;
+  let r = c >> 16, g = c >> 8 & 255, b = c & 255;
+  if ((i & 15) < 14) { if (e & 6) r *= k; if (e & 5) g *= k; if (e & 3) b *= k; }
+  RGBA[i] = (255 << 24 | Math.round(b) << 16 | Math.round(g) << 8 | Math.round(r)) >>> 0;
+}
+return NES;
+});
+</script><script id="core">/* 映像 → 白黒 → 8x8 の辞書 → MMC5 の ROM。ブラウザでも node でも同じ物を使う（ページは page.html、コマンドは cli.js）
+   1. bw    灰色 256x224 を白黒 2 色にする。しきい値・自動・網点・輪郭線
+   2. dict  8x8 の絵柄を数え、よく出る物と、ほかと似ていない物を残す。残りは、いちばん似た絵柄に置きかえる
+   3. enc   前のコマと同じマスは書かない。容量に入るまで「少しちがうだけなら書きかえない」をゆるめる
+   4. rom   再生プログラム・映像・絵柄・音をまとめる */
+(function(root,f){if(typeof module==='object'&&module.exports)module.exports=f();else root.BW=f()})(typeof self!=='undefined'?self:this,function(){
+const W=256,H=224,NC=896,FPS=60.0988,PERREG=32768,RES=4;
+const pc=v=>{v-=v>>>1&0x55555555;v=(v&0x33333333)+(v>>>2&0x33333333);return Math.imul(v+(v>>>4)&0x0f0f0f0f,0x01010101)>>>24};
+
+/* ---- 1 白黒にする ---- opt：mode thr|auto|dot|edge、thr 0〜255、hys ちらつき止めの幅、neg 逆にする、spk 小さな点を消す */
+const B4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+class Bin{
+ constructor(o={}){this.o={mode:'thr',thr:128,hys:12,neg:false,spk:0,...o};this.prev=null;this.hist=null;this.t=128}
+ otsu(g){const h=new Float64Array(256);for(let i=0;i<g.length;i+=3)h[g[i]]++;let n=0;for(let i=0;i<256;i++)n+=h[i];for(let i=0;i<256;i++)h[i]/=n;
+  let cut=!this.hist;if(this.hist){let d=0;for(let i=0;i<256;i++)d+=Math.abs(h[i]-this.hist[i]);cut=d>.8}if(cut)this.hist=h;else for(let i=0;i<256;i++)this.hist[i]=this.hist[i]*.85+h[i]*.15;
+  const q=this.hist;let mu=0;for(let i=0;i<256;i++)mu+=i*q[i];let w=0,m=0,b=-1,t0=0,t1=0;for(let i=0;i<255;i++){w+=q[i];m+=i*q[i];if(w<1e-6||w>1-1e-6)continue;const v=(mu*w-m)**2/(w*(1-w));if(v>b*1.0000001){b=v;t0=t1=i}else if(v>b*.9999999)t1=i}const t=b<0?128:(t0+t1)/2+1;return this.t=cut?t:this.t*.7+t*.3}
+ run(g){/* g：灰色 Uint8 256x224 → 0/1 */const{mode,neg,spk}=this.o,hy=this.o.hys,o=new Uint8Array(W*H),p=this.prev;let t=mode==='auto'?this.otsu(g):this.o.thr;
+  if(mode==='edge'){for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,a=g[i-W-1],b=g[i-W],c=g[i-W+1],d=g[i-1],e=g[i+1],f=g[i+W-1],h=g[i+W],k=g[i+W+1],q=Math.abs(c+2*e+k-a-2*d-f)+Math.abs(f+2*h+k-a-2*b-c),T=(256-t)*1.6;o[i]=q>T+(p?p[i]?-hy:hy:0)?1:0}}
+  else if(mode==='dot')for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const T=t+(B4[(y&3)<<2|x&3]-7.5)*8;o[i]=g[i]>T+(p?p[i]?-hy:hy:0)?1:0}
+  else for(let i=0;i<g.length;i++)o[i]=g[i]>=t+(p?p[i]?-hy:hy:0)?1:0;
+  this.prev=o;let r=o;if(neg){r=new Uint8Array(o.length);for(let i=0;i<o.length;i++)r[i]=o[i]^1}return r}}
+/* 0/1 の絵 → 8x8 ごとの上32・下32ビット（左上が最上位） */
+const cells=(b,out,at,spk=0)=>{for(let r=0;r<28;r++)for(let c=0;c<32;c++){let h=0,l=0,i=(r*8)*W+c*8;for(let y=0;y<8;y++,i+=W){let v=0;for(let x=0;x<8;x++)v=v<<1|b[i+x];if(y<4)h=h<<8|v;else l=l<<8|v}if(spk){const n=pc(h)+pc(l);if(n<=spk)h=l=0;else if(n>=64-spk)h=l=-1}out[at++]=h;out[at++]=l}};
+const pixels=(C,at)=>{const o=new Uint8Array(W*H);for(let r=0;r<28;r++)for(let c=0;c<32;c++,at+=2)for(let y=0;y<8;y++){const v=(y<4?C[at]>>>24-y*8:C[at+1]>>>24-(y-4)*8)&255;for(let x=0;x<8;x++)o[(r*8+y)*W+c*8+x]=v>>7-x&1}return o};
+
+/* ---- 画面の大半が入れかわるコマでは、色のほうを逆にする ---- */
+const flips=(C,nf)=>{const inv=new Uint8Array(nf);let s=0;for(let f=0;f<nf;f++){if(f){let a=0,b=0;const m=s?-1:0;for(let i=0;i<NC*2;i+=2){const p=C[(f-1)*NC*2+i]^(inv[f-1]?-1:0),q=C[(f-1)*NC*2+i+1]^(inv[f-1]?-1:0),x=C[f*NC*2+i]^m,y=C[f*NC*2+i+1]^m;if(x!==p||y!==q)a++;if(~x!==p||~y!==q)b++}if(b+150<a)s^=1}inv[f]=s}
+ for(let f=0;f<nf;f++)if(inv[f])for(let i=f*NC*2,e=i+NC*2;i<e;i++)C[i]=~C[i];return inv};
+
+/* ---- 数える ---- */
+class Count{constructor(cap=1<<16){this.m=0;this.n=0;this.grow(cap)}
+ grow(cap){const oh=this.h,ol=this.l,oc=this.c,n=this.n;this.cap=cap;this.t=new Int32Array(cap*2).fill(-1);this.h=new Int32Array(cap);this.l=new Int32Array(cap);this.c=new Int32Array(cap);if(oh){this.h.set(oh.subarray(0,n));this.l.set(ol.subarray(0,n));this.c.set(oc.subarray(0,n));for(let i=0;i<n;i++){let k=this.hash(this.h[i],this.l[i]);while(this.t[k]>=0)k=k+1&cap*2-1;this.t[k]=i}}}
+ hash(h,l){let x=Math.imul(h,0x9e3779b1)^Math.imul(l,0x85ebca6b);x^=x>>>15;x=Math.imul(x,0xc2b2ae35);return(x^x>>>13)&this.cap*2-1}
+ find(h,l){let k=this.hash(h,l);for(;;){const i=this.t[k];if(i<0)return -1;if(this.h[i]===h&&this.l[i]===l)return i;k=k+1&this.cap*2-1}}
+ add(h,l){let k=this.hash(h,l);for(;;){const i=this.t[k];if(i<0)break;if(this.h[i]===h&&this.l[i]===l){this.c[i]++;return i}k=k+1&this.cap*2-1}if(this.n===this.cap){this.grow(this.cap*2);return this.add(h,l)}const i=this.n++;this.t[k]=i;this.h[i]=h;this.l[i]=l;this.c[i]=1;return i}}
+
+/* 塗りの数ごとに分けた辞書。数の差より近くはならないので、近い所から見て打ち切る */
+class Near{constructor(){this.b=Array.from({length:65},()=>({h:new Int32Array(64),l:new Int32Array(64),i:new Int32Array(64),n:0}))}
+ add(h,l,i){const b=this.b[pc(h)+pc(l)];if(b.n===b.h.length)for(const k of['h','l','i']){const a=new Int32Array(b.n*2);a.set(b[k]);b[k]=a}b.h[b.n]=h;b.l[b.n]=l;b.i[b.n++]=i}
+ find(h,l,cap=65){const p=pc(h)+pc(l);let best=cap,at=-1;for(let d=0;d<best&&d<=64;d++)for(let s=d?-1:1;s<2;s+=2){const k=p+d*s;if(k<0||k>64)continue;const b=this.b[k],bh=b.h,bl=b.l,n=b.n;for(let j=0;j<n;j++){let v=bh[j]^h;v-=v>>>1&0x55555555;v=(v&0x33333333)+(v>>>2&0x33333333);v=v+(v>>>4)&0x0f0f0f0f;let w=bl[j]^l;w-=w>>>1&0x55555555;w=(w&0x33333333)+(w>>>2&0x33333333);w=w+(w>>>4)&0x0f0f0f0f;const e=Math.imul(v+w,0x01010101)>>>24;if(e<best){best=e;at=b.i[j];if(e<=d){this.d=e;return at}}}}this.d=best;return at}}
+
+/* ---- 2 辞書 ---- 受け持ちのコマの絵柄から、最大 N 種を選ぶ。返す：dh dl 辞書、cell マスごとの元の絵柄、as 元の絵柄 → 辞書 */
+function dict(C,N,say,mask){
+ const K=new Count(1<<17),nc=C.length>>1,cell=new Int32Array(nc);K.add(0,0);K.add(-1,-1);K.c[0]=K.c[1]=0;for(let i=0;i<nc;i++)cell[i]=K.add(C[i*2],C[i*2+1]);const U=K.n,uh=K.h.slice(0,U),ul=K.l.slice(0,U),uc=K.c.slice(0,U);if(mask){uc.fill(0);for(let i=0;i<nc;i++)if(mask[i])uc[cell[i]]++}
+ let dh,dl,as=new Int32Array(U);
+ if(U<=N){dh=uh.slice();dl=ul.slice();for(let i=0;i<U;i++)as[i]=i}
+ else{const ord=Array.from({length:U-2},(_,i)=>i+2).filter(i=>uc[i]>0).sort((a,b)=>uc[b]-uc[a]||a-b),pick=[0,1],nr=new Near;nr.add(0,0,0);nr.add(-1,-1,1);const used=new Uint8Array(U),nd=new Uint8Array(U).fill(65),put=i=>{used[i]=1;nr.add(uh[i],ul[i],pick.length);pick.push(i)};
+  let j=0;while(j<ord.length&&pick.length<N*.6&&uc[ord[j]]>1)put(ord[j++]);const rest=ord.slice(j);
+  /* 1回しか出ない物は、いまの辞書から遠い順（12、9、7…ドットちがう物）に足す */
+  for(const T of[12,9,7,6,5,4,3,2,1,0]){for(const i of rest){if(pick.length>=N)break;if(used[i]||nd[i]<=T)continue;nr.find(uh[i],ul[i],nd[i]);nd[i]=Math.min(nd[i],nr.d);if(nd[i]>T)put(i)}say&&say('dict',pick.length/N);if(pick.length>=N)break}
+  dh=Int32Array.from(pick,i=>uh[i]);dl=Int32Array.from(pick,i=>ul[i]);
+  const assign=()=>{const q=new Near;let e=0;for(let i=0;i<dh.length;i++)q.add(dh[i],dl[i],i);for(let i=0;i<U;i++){as[i]=q.find(uh[i],ul[i]);e+=q.d*uc[i]}return e};
+  let err=assign();say&&say('fit',.5);
+  /* 置きかえた仲間の多数決で、代わりの絵柄をならす */
+  const vote=new Int32Array(dh.length*64);for(let i=0;i<U;i++){const o=as[i]*64,c=uc[i],h=uh[i],l=ul[i];for(let b=0;b<32;b++){vote[o+b]+=h>>>31-b&1?c:-c;vote[o+32+b]+=l>>>31-b&1?c:-c}}
+  const bh=dh.slice(),bl=dl.slice(),ba=as.slice();for(let i=2;i<dh.length;i++){let h=0,l=0;for(let b=0;b<32;b++){const v=vote[i*64+b],w=vote[i*64+32+b];h=h<<1|(v?+(v>0):bh[i]>>>31-b&1);l=l<<1|(w?+(w>0):bl[i]>>>31-b&1)}dh[i]=h;dl[i]=l}
+  const e2=assign();if(e2>=err){dh=bh;dl=bl;as=ba}say&&say('fit',1)}
+ return{dh,dl,uh,ul,cell,as,U}}
+
+/* ---- 3 並べ方 ----
+   plan：どのマスを書きかえるかを決める。書きかえないで済ませたずれ（ドット×コマ）が s をこえたら直す
+   code：決めた書きかえを、いちばん短い命令の列にする（マスごとの最短の道）。hot は 64 コマごとの、1バイトで指せる 128 種 */
+const SEG=64,SLIP=typeof process!=="undefined"&&process.env&&+process.env.BW_SLIP||6;
+/* ずれの重み：平らな所のゴミと、細い線の欠けは目立つので重く、半々の絵柄の縁は軽く */
+const WT=Float64Array.from({length:65},(_,p)=>40/(Math.min(p,64-p)+12));
+/* 64 コマごとの、よく指す 128 種 */
+function hots(R,nf,G){const o=[];for(const D of R){const cnt=new Int32Array(D.dh.length);for(let f=D.a;f<D.b;f+=SEG){const e=Math.min(D.b,f+SEG),seen=[];for(let q=f;q<e;q++)for(let i=0,k=q*NC;i<NC;i++,k++){const g=G[k];if(g>1&&(q===D.a||G[k-NC]!==g)&&!cnt[g]++)seen.push(g)}
+  seen.sort((x,y)=>cnt[y]-cnt[x]||x-y);const H=[0,1];for(const g of seen){if(H.length>=128||cnt[g]<3)break;H.push(g)}for(const g of seen)cnt[g]=0;o[f]=H}}return o}
+function plan(R,nf,s,HT){const G=new Int32Array(nf*NC),acc=new Float64Array(NC),slip=HT?SLIP:0;let bad=0,chg=0,vis=0;
+ for(let r=0;r<R.length;r++){const{a,b,dh,dl,uh,ul,cell,as}=R[r],cur=new Int32Array(NC),hh=new Int32Array(128),hl=new Int32Array(128);let H=null,hn=0;acc.fill(0);
+  for(let f=a;f<b;f++){const base=(f-a)*NC,first=r>0&&f===a;if(HT&&HT[f]){H=HT[f];hn=H.length;for(let i=0;i<hn;i++){hh[i]=dh[H[i]];hl[i]=dl[H[i]]}}
+   for(let i=0;i<NC;i++){const u=cell[base+i],h=uh[u],l=ul[u],g=as[u],c=cur[i];let k=g,e=pc(dh[g]^h)+pc(dl[g]^l);if(first||c!==g){const w=WT[pc(h)+pc(l)],q=first&&c>1?99:pc(dh[c]^h)+pc(dl[c]^l);
+     if(u>1&&!first&&(acc[i]+=(q-e)*w)<=s){k=c;e=q}else{acc[i]=0;if(H&&g>1&&u>1){let m=e+slip/w+.01,z=-1;for(let j=2;j<hn;j++){const d=pc(hh[j]^h)+pc(hl[j]^l);if(d<m){m=d;z=j}}if(z>=0&&H[z]!==g){k=H[z];e=m}}}}else acc[i]=0;
+     bad+=e;vis+=e*WT[pc(h)+pc(l)];if(k!==c||first)chg++;cur[i]=k;G[f*NC+i]=k}}}
+ return{G,bad,chg,vis}}
+const HB=new Float64Array(226*6),FR=new Int8Array(226*6);
+function code(R,nf,pl,want,HT){const{G}=pl,recs=want?new Array(nf):null,ids=want?new Int32Array(nf*NC):null;let bytes=0;const T=new Int32Array(224),ST=new Uint8Array(224),JP=new Uint8Array(224);
+ for(let r=0;r<R.length;r++){const D=R[r],id=new Int32Array(D.dh.length).fill(-1),tiles=[0,1],hot=new Uint8Array(D.dh.length),hi=new Int16Array(D.dh.length);id[0]=0;id[1]=1;let next=2,np=2;const alloc=g=>{if((next&16383)<2)next=(next&~16383)+2;id[g]=next;tiles[next]=g;return next++},P=r?R[r-1].b*NC-NC:-1;
+  for(let f=D.a;f<D.b;f++){const first=r>0&&f===D.a,rec=want?[0]:null;let n=1;if(first){n++;if(want){rec[0]|=4;rec.push(r)}}
+   if((f-D.a)%SEG===0){hot.fill(0);const H=HT[f];H.forEach((g,i)=>{hot[g]=1;hi[g]=i;if(id[g]<0)alloc(g)});n+=257;if(want){rec[0]|=16;rec.push({hot:H})}}
+   for(let q=0;q<4;q++){const o=f*NC+q*224;/* T：番号。-1 はじめて（順にふる） */
+    for(let i=0;i<224;i++){const g=G[o+i],pg=f===0?0:first?(G[P+q*224+i]<2?G[P+q*224+i]:-1):G[o+i-NC];ST[i]=pg===g?1:0;JP[i]=0;if(id[g]<0){const z=alloc(g);T[i]=-1-z;if(z!==np){JP[i]=1;n+=3}np=z+1}else T[i]=id[g]}
+    /* 種類：0 変えない 1 暗 2 明 3 新しい 4 並べる 5 続き番号 */
+    HB.fill(1e9);HB[0]=0;let last=0;for(let i=0;i<224;i++){const g=G[o+i],t=T[i];if(!ST[i])last=i+1;let bk=0,bv=1e9;for(let k=0;k<6;k++)if(HB[i*6+k]<bv){bv=HB[i*6+k];bk=k}const J=(i+1)*6;
+     const go=(k,ent,stay,ok=true)=>{const c=HB[i*6+k]+stay;if(ok&&i&&c<=bv+ent){HB[J+k]=c;FR[J+k]=k}else{HB[J+k]=bv+ent;FR[J+k]=i?bk:-1}};
+     if(t<0){go(3,1,0,!JP[i]);continue}if(ST[i])go(0,1,0);if(g===0)go(1,1,0);if(g===1)go(2,1,0);const c=hot[g]?1:2;go(4,1+c,c);if(g>1)go(5,3,0,i>0&&T[i-1]>1&&T[i-1]===t-1)}
+    let k=0,v=1e9;if(last){for(let j=0;j<6;j++)if(HB[last*6+j]<v){v=HB[last*6+j];k=j}n+=v}n++;
+    if(want){const W=new Uint8Array(last);for(let i=last;i>0;i--){W[i-1]=k;k=FR[i*6+k]}
+     for(let i=0;i<last;){const k=W[i];let j=i+1;const lim=k===0?64:32;while(j<last&&j-i<lim&&W[j]===k&&(k!==5||T[j]===T[j-1]+1)&&(k!==3||!JP[j]))j++;const m=j-i;
+      if(k===0)rec.push(m-1);else if(k===1)rec.push(0x40|m-1);else if(k===2)rec.push(0x60|m-1);else if(k===3){const z=-1-T[i];if(JP[i])rec.push(0xe1,z&255,z>>8);rec.push(0x80|m-1)}
+      else if(k===4){rec.push(0xa0|m-1);for(let x=i;x<j;x++){const g=G[o+x];if(hot[g])rec.push(hi[g]);else rec.push(0x80|T[x]>>8,T[x]&255)}}else rec.push(0xc0|m-1,T[i]&255,T[i]>>8);i=j}
+     rec.push(0xe0)}}
+   if(want){const z=[];for(const x of rec)if(typeof x==='object'){for(let i=0;i<128;i++)z.push(id[x.hot[i]??0]&255);for(let i=0;i<128;i++)z.push(id[x.hot[i]??0]>>8)}else z.push(x);recs[f]=z;for(let i=0;i<NC;i++)ids[f*NC+i]=id[G[f*NC+i]];bytes+=z.length}else bytes+=n}
+  D.tiles=tiles;D.used=next}
+ return{bytes,recs,ids}}
+const encode=(R,nf,s,want)=>{let p=plan(R,nf,s),h=hots(R,nf,p.G);p=plan(R,nf,s,h);h=hots(R,nf,p.G);return{...code(R,nf,p,want,h),G:p.G,bad:p.bad,chg:p.chg,vis:p.vis}};
+
+/* 絵柄の数が同じくらいになるように、場面の変わり目で分ける */
+function split(C,nf,k){if(k<2||nf<k*2)return[[0,nf]];const w=new Float64Array(nf+1),ch=new Float64Array(nf),S=new Count(1<<18);for(let f=0;f<nf;f++){const n0=S.n;let d=0;for(let i=f*NC*2,e=i+NC*2;i<e;i+=2){S.add(C[i],C[i+1]);if(f&&(C[i]!==C[i-NC*2]||C[i+1]!==C[i+1-NC*2]))d++}w[f+1]=w[f]+S.n-n0;ch[f]=d}
+ const cut=[0];for(let j=1;j<k;j++){const t=w[nf]*j/k;let b=-1,bs=-1e9;for(let f=cut[j-1]+1;f<nf-(k-j);f++){const o=Math.abs(w[f]-t)/(w[nf]/k);if(o>.12)continue;const s=ch[f]/NC-o*3;if(s>bs){bs=s;b=f}}if(b<0){b=cut[j-1]+1;while(b<nf-(k-j)&&w[b]<t)b++}cut.push(b)}cut.push(nf);return cut.slice(0,-1).map((a,i)=>[a,cut[i+1]])}
+
+/* ---- 4 ROM ---- */
+const FIX=4;
+function pack(P,E,R,o){/* P 再生プログラム、E 並べ方、o：pal [暗,明]、inv、k、audio */
+ const v=[new Uint8Array(8192)];let n=0;const last=E.recs.length-1,pals=(o.pals||[]).slice().sort((a,b)=>a.f-b.f);let lastHdr=null;
+ E.recs.forEach((r,f)=>{const p=pals.filter(x=>x.f===f).pop();let rec=r;if(p){const at=rec[0]&4?2:1;rec=[...r.slice(0,at),p.d,p.l,...r.slice(at)];rec[0]|=8}else rec=r.slice();if(o.inv&&o.inv[f])rec[0]|=1;if(f===last)rec[0]|=128;if(n+rec.length>8192){v[v.length-1][lastHdr]|=2;v.push(new Uint8Array(8192));n=0}lastHdr=n;v[v.length-1].set(rec,n);n+=rec.length});
+ const A=[];if(o.audio&&o.audio.length){let b=new Uint8Array(8192),m=0;for(const t of o.audio){if(m+t.length>8191){b[m]=0xff;A.push(b);b=new Uint8Array(8192);m=0}b.set(t,m);m+=t.length}b[m]=0xfe;A.push(b)}
+ const need=v.length+A.length+FIX;let np=16;while(np<need)np*=2;if(np>128)return{over:need};
+ const prg=new Uint8Array(np*8192).fill(255),un=s=>Uint8Array.from(typeof Buffer!=='undefined'?Buffer.from(s,'base64'):atob(s),c=>typeof c==='string'?c.charCodeAt(0):c);
+ v.forEach((b,i)=>prg.set(b,i*8192));A.forEach((b,i)=>prg.set(b,(v.length+i)*8192));for(const b in P.banks)prg.set(un(P.banks[b]),(b-128+np)*8192);
+ const at=s=>(np-1)*8192+P.sym[s]-0xe000,pal=o.pal||[0x0f,0x30];prg[at('cfg_dark')]=pal[0];prg[at('cfg_light')]=pal[1];prg[at('cfg_k')]=o.k||4;prg[at('cfg_abk')]=v.length;prg[at('cfg_aud')]=A.length?1:0;if(o.line)prg[at('cfg_line')]=o.line;
+ let d=0;P.drums.forEach(([nm,lev,b64],i)=>{const b=un(b64);d=Math.ceil(d/64)*64;prg.set(b,(np-2)*8192+d);prg[at('cfg_dadr')+i]=d/64;prg[at('cfg_dlen')+i]=(b.length-1)/16;prg[at('cfg_drate')+i]=15;prg[at('cfg_dlev')+i]=lev;d+=b.length});
+ let nr=1;while(nr<R.length)nr*=2;const chr=new Uint8Array(nr*262144);R.forEach((D,r)=>{const put=(id,h,l)=>{const p=r*262144+(id&16383)*16+(id>>14)*8;for(let y=0;y<4;y++){chr[p+y]=h>>>24-y*8;chr[p+4+y]=l>>>24-y*8}};put(1,-1,-1);put(16385,-1,-1);for(let id=2;id<D.used;id++){const g=D.tiles[id];if(g!==undefined&&(id&16383)>1)put(id,D.dh[g],D.dl[g])}});
+ const h=new Uint8Array(16);h.set([0x4e,0x45,0x53,0x1a,np/2,chr.length/8192,0x50,0x08,0,0,7,0,0,0,0,0]);const rom=new Uint8Array(16+prg.length+chr.length);rom.set(h);rom.set(prg,16);rom.set(chr,16+prg.length);return{rom,vb:v.length,ab:A.length,np,nr}}
+
+/* 全部。o：k 映像1コマの垂直帰線の数、pal pals audio、N 1領域の絵柄の数、regions、job(名前,引数)→約束（別の糸で計算するとき） */
+async function make(C,nf,P,o={}){const say=o.say||(()=>{}),N=Math.min(o.N||PERREG,PERREG)-RES,inv=o.flip===false?new Uint8Array(nf):flips(C,nf);
+ const S=new Count(1<<18);for(let i=0;i<nf*NC*2;i+=2)S.add(C[i],C[i+1]);const uniq=S.n;let k=o.regions||Math.min(4,Math.max(1,Math.ceil(uniq/(N*1.02))));if(k===3&&!o.regions)k=4;const cut=split(C,nf,k);say('dict',0);
+ const job=o.job||((c,n,m)=>dict(c,n,null,m)),t0=Date.now(),mk=G=>Promise.all(cut.map(async([a,b])=>{let m=null;if(G){m=new Uint8Array((b-a)*NC);for(let i=0,k=a*NC;i<m.length;i++,k++)m[i]=i<NC||G[k]!==G[k-NC]?1:0}return{a,b,...await job(C.slice(a*NC*2,b*NC*2),N,m)}}));
+ let R=await mk();const t1=Date.now(),spare=8192*(128-FIX)-(o.audio?o.audio.reduce((a,t)=>a+t.length,0)*1.002+8192:0),lim=Math.min(o.maxPrg||1e9,spare)*.982;
+ const fit=(lo,hi)=>{let E=encode(R,nf,lo);if(E.bytes<=lim)return[lo,E];while(hi<900&&(E=encode(R,nf,hi)).bytes>lim){lo=hi;hi*=2}while(hi-lo>Math.max(1,lo*.04)){const m=(lo+hi)/2,z=encode(R,nf,m);if(z.bytes>lim)lo=m;else{hi=m;E=z}}return[hi,E]};
+ let[s,E]=fit(o.slack||0,16);say('fit',.6);if(R.some(D=>D.U>N)){R=await mk(E.G);[s,E]=fit(o.slack||0,Math.max(4,s))}
+ let r;for(;;){E=encode(R,nf,s,true);r=pack(P,E,R,{...o,inv});if(r.rom||s>=600)break;s+=1+(s>>4)}
+ if(!r.rom)throw Error('長すぎて入りません（'+r.over+' バンク要る。128 まで）。コマ数を下げるか、短くしてください');say('done',1);
+ return{rom:r.rom,inv,stat:{frames:nf,uniq,regions:R.length,dict:R.map(D=>D.used),slack:+s.toFixed(1),badPct:E.bad/(nf*W*H)*100,vis:E.vis/(nf*W*H)*100,video:E.bytes,chg:E.chg/nf,prgKB:r.np*8,chrKB:r.nr*256,vbanks:r.vb,abanks:r.ab,tDict:t1-t0,tAll:Date.now()-t0},view:f=>{const o=new Int32Array(NC*2),D=R.find(D=>f>=D.a&&f<D.b);for(let i=0;i<NC;i++){const id=E.ids[f*NC+i],g=id<2?id:D.tiles[id];o[i*2]=D.dh[g];o[i*2+1]=D.dl[g]}return pixels(o,0)}}}
+return{W,H,NC,FPS,Bin,cells,pixels,dict,encode,split,flips,pack,make,pc,Count,Near}});
+</script><script>/* MIDI → 6つの声の、1コマごとのレジスターの記録。決まりだけで割りふる
+   低い声 → 三角波、いちばん旋律らしい声 → 矩形1、次の旋律（なければ旋律のこだま） → 矩形2、残りの和音 → MMC5 の矩形2本で速い分散、チャンネル10 → ノイズと録音の太鼓
+   トラックの名前に lead second chord bass などがあれば、それに従う */
+(function(root,f){if(typeof module==='object'&&module.exports)module.exports=f();else root.BWMIDI=f()})(typeof self!=='undefined'?self:this,function(){
+const FPS=60.0988,CPU=1789773;
+function parse(u8){let p=0;const r8=()=>u8[p++],r16=()=>r8()<<8|r8(),r32=()=>r16()*65536+r16(),vl=()=>{let v=0,b;do{b=r8();v=v<<7|b&127}while(b&128);return v},tag=()=>String.fromCharCode(r8(),r8(),r8(),r8());
+ if(tag()!=='MThd')throw Error('MIDI ファイルではありません');const hl=r32();r16();const nt=r16(),div=r16();p=8+hl;if(div&0x8000)throw Error('SMPTE 時間の MIDI には対応していません');const tempo=[],ev=[];
+ for(let t=0;t<nt&&p<u8.length;t++){const id=tag(),len=r32(),end=p+len;if(id!=='MTrk'){p=end;continue}let at=0,st=0,name='';const prog=new Uint8Array(16),on={};
+  while(p<end){at+=vl();let s=u8[p];if(s&128)p++;else s=st;if(s===0xff){const ty=r8(),n=vl();if(ty===0x51)tempo.push([at,u8[p]<<16|u8[p+1]<<8|u8[p+2]]);if(ty===3)name=new TextDecoder().decode(u8.subarray(p,p+n));p+=n;continue}if(s===0xf0||s===0xf7){p+=vl();continue}st=s;const k=s>>4,c=s&15;if(k===12){prog[c]=r8();continue}if(k===13){r8();continue}const a=r8(),b=r8(),key=c*128+a;if(k===9&&b){(on[key]=on[key]||[]).push({t:at,n:a,v:b,c,p:prog[c],trk:t,name})}else if(k===8||k===9){const o=on[key]&&on[key].shift();if(o){o.e=at;ev.push(o)}}}
+  for(const L of Object.values(on))for(const o of L){o.e=at;ev.push(o)}p=end}
+ tempo.sort((a,b)=>a[0]-b[0]);if(!tempo.length||tempo[0][0]>0)tempo.unshift([0,500000]);const sec=t=>{let s=0;for(let i=0;i<tempo.length;i++){const e=tempo[i+1]?Math.min(t,tempo[i+1][0]):t;if(e<=tempo[i][0])break;s+=(e-tempo[i][0])*tempo[i][1]/div/1e6}return s};
+ for(const o of ev){o.t=sec(o.t);o.e=sec(o.e)}return ev.sort((a,b)=>a.t-b.t||a.n-b.n)}
+
+/* 音色：[音色の幅, 音量の動き, のばす音量, ゆらす]。GM の番号のかたまりで選ぶ */
+const TIM=[[1,[13,12,10,9,8,7,6,6,5,5,4,4],3,0],[2,[12,9,7,6,5,4,3,2],1,0],[2,[11,11,10],10,0],[1,[13,11,9,8,7,6,5,4],3,0],[3,[12,10,8,6],0,0],[2,[7,9,10,11],10,1],[2,[6,8,9],9,1],[1,[12,13,12],11,1],[1,[11,12],10,1],[2,[10,11],10,1],[2,[13,12,11],10,1],[1,[5,6,7,8],8,0],[1,[11,9,8,7],5,0],[1,[12,10,8,6,5],3,0],[2,[12,8,5,3],1,0],[1,[10],8,0]];
+const per=(n,tri)=>{const p=Math.round(CPU/((tri?32:16)*440*2**((n-69)/12))-1);return p<8?8:p>2047?2047:p};
+/* 太鼓：[ノイズの音量の動き, 周期, 録音 kick0 snare1 tom2] */
+const DR=n=>n===35||n===36?[[8,4,1],12,0]:n===38||n===40?[[13,11,9,7,5,4,3,2,1],5,1]:n===37||n===39?[[9,7,5,3,2,1],5,-1]:n===46?[[8,7,6,5,5,4,4,3,3,2,2,1],1,-1]:[42,44,54,69,70].includes(n)?[[6,3,1],0,-1]:[49,52,55,57].includes(n)?[[13,12,11,10,9,9,8,8,7,7,6,6,5,5,5,4,4,4,3,3,3,2,2,2,1,1,1],3,-1]:n===51||n===53||n===59?[[5,4,3,2,2,1,1],0,-1]:n>=41&&n<=50?[[6,4,2,1],10,2]:[[5,2],4,-1];
+
+function arrange(ev,o={}){const T=Math.ceil((ev.reduce((m,e)=>Math.max(m,e.e),0)+.4)*FPS),len=o.ticks?Math.min(T,o.ticks):T,G={},dr=[];
+ for(const e of ev){e.a=Math.round(e.t*FPS);e.z=Math.max(e.a+2,Math.round(e.e*FPS));if(e.c===9)dr.push(e);else(G[e.trk+'/'+e.c]??={name:e.name,p:e.p,ev:[]}).ev.push(e)}
+ const L=Object.values(G);for(const g of L){let poly=0;g.avg=g.ev.reduce((s,e)=>s+e.n,0)/g.ev.length;for(let i=1;i<g.ev.length;i++)if(g.ev[i].a<g.ev[i-1].z-3)poly++;g.poly=poly/g.ev.length;g.dur=g.ev.reduce((s,e)=>s+e.z-e.a,0);g.has=r=>r.test(g.name.toLowerCase())}
+ const take=f=>{const i=L.findIndex(f);return i<0?null:L.splice(i,1)[0]},best=f=>{if(!L.length)return null;let b=0;L.forEach((g,i)=>{if(f(g)>f(L[b]))b=i});return f(L[b])>0?L.splice(b,1)[0]:null};
+ const bass=take(g=>g.has(/bass|ベース|低/))||take(g=>g.p>=32&&g.p<40)||best(g=>g.avg<54?60-g.avg:0),lead=take(g=>g.has(/lead|melo|vocal|メロ|主/))||best(g=>g.dur*(1.05-g.poly)*(g.avg/60)**2),sec=take(g=>g.has(/second|harm|counter|副|対/))||best(g=>g.poly<.25&&g.avg>58?g.dur:0),rest=L;
+ /* 1つの声：高い方（低い方）の音を選び、毎コマの [音量, 音色, 周期] にする */
+ const mono=(g,tri)=>{const w=new Array(len).fill(null);if(!g)return w;for(const e of g.ev)for(let t=e.a;t<Math.min(e.z,len);t++){const c=w[t];if(!c||(tri?e.n<c.n:e.n>c.n)||c.a<e.a&&c.z-e.a<4)w[t]=e}return w};
+ const voice=(w,gain,delay=0)=>{const o=new Array(len).fill(null);let last=null,rel=0;for(let t=0;t<len;t++){const e=t>=delay?w[t-delay]:null,k=t-delay;if(e){const m=TIM[e.p>>3],i=k-e.a,v=(m[1][i]??Math.max(m[2],m[1].at(-1)-Math.floor((i-m[1].length)/14)))*(.55+.45*e.v/127)*gain;let p=per(e.n);if(m[3]&&i>16&&e.z-e.a>20){p+=Math.round(Math.sin((i-16)*.62)*Math.min(1,(i-16)/18)*p*.0055)}o[t]=last={v:Math.max(1,Math.round(v)),d:m[0],p};rel=0}else if(last&&++rel<7){const v=Math.round(last.v*[.5,.4,.3,.22,.15,.1][rel-1]);o[t]=v?{...last,v}:null}}return o};
+ const P1=voice(mono(lead),1),P2=sec?voice(mono(sec),.78):voice(mono(lead),.4,14);
+ /* 和音：鳴っている音を 1 コマずつ回す。2本に、下と上を分ける */
+ const ch=[[],[]];if(rest.length){const act=Array.from({length:len},()=>[]);for(const g of rest)for(const e of g.ev)for(let t=e.a;t<Math.min(e.z,len);t++)act[t].push(e);for(let q=0;q<2;q++)for(let t=0;t<len;t++){const a=act[t].sort((x,y)=>x.n-y.n);if(!a.length)continue;const half=a.length>1?q?a.slice(a.length>>1):a.slice(0,a.length+1>>1):a,use=a.length>3?half:a,e=use[((t>>1)+(a.length>3?0:q))%use.length],m=TIM[e.p>>3],i=t-e.a,v=(m[1][i]??m[2])*(.55+.45*e.v/127)*.52;if(v>=.5)ch[q][t]={v:Math.max(1,Math.round(v)),d:q?1:m[0],p:per(e.n)}}}
+ const bw=mono(bass,true),nz=new Array(len).fill(null),dm=new Array(len).fill(-1);for(const e of dr){const[v,p,s]=DR(e.n);for(let i=0;i<v.length&&e.a+i<len;i++){const x=Math.round(v[i]*(.45+.55*e.v/127)),c=nz[e.a+i];if(x&&(!c||x>=c.v||c.o!==e&&i===0&&x>=c.v-2))nz[e.a+i]={v:x,p,o:e}}if(s>=0&&e.a<len&&(dm[e.a]<0||s===1))dm[e.a]=s}
+ /* 記録にする。前のコマから変わった物だけ */
+ const out=[],pv=[{},{},{},{}],src=[P1,P2,ch[0],ch[1]];let tl=-1,th=-1,ton=0,nv=-1,np=-1,wait=0;const flush=()=>{while(wait>0){const n=Math.min(wait,126);out.push([0x80|n-1]);wait-=n}};
+ for(let t=0;t<len;t++){const r=[0];for(let i=0;i<4;i++){const s=src[i][t]||{v:0,d:pv[i].d||0,p:pv[i].p??-1},q=pv[i],lo=s.p>=0&&(s.p&255)!==q.lo,hi=s.p>=0&&s.p>>8!==q.hi;if(s.v!==q.v||s.d!==q.d&&s.v||s.v&&(lo||hi)){r[0]|=1<<i;const L=s.v&&lo,U=s.v&&hi;r.push(s.v|(s.d||0)<<4|(L?64:0)|(U?128:0));if(L)r.push(q.lo=s.p&255);if(U)r.push(q.hi=s.p>>8);q.v=s.v;q.d=s.d;if(s.v)q.p=s.p}}
+  const b=bw[t],on=b&&!(b.z-t<=2&&b.z-b.a>4)?1:0,p=b?per(b.n+(t===b.a&&b.n<60?12:0),true):0;if(on!==ton||on&&((p&255)!==tl||p>>8!==th)){r[0]|=16;const L=on&&(p&255)!==tl,U=on&&p>>8!==th;r.push(on|(L?64:0)|(U?128:0));if(L)r.push(tl=p&255);if(U)r.push(th=p>>8);ton=on}
+  const n=nz[t]||{v:0,p:np};if(n.v!==nv||n.v&&n.p!==np){r[0]|=32;const U=n.v&&n.p!==np;r.push(n.v|(U?128:0));if(U)r.push(np=n.p);nv=n.v}if(dm[t]>=0){r[0]|=64;r.push(dm[t])}
+  if(r[0]){flush();out.push(r)}else wait++}
+ flush();return{ticks:out,len,parts:{lead:lead?.name,second:sec?.name??'（旋律のこだま）',bass:bass?.name,chords:rest.map(g=>g.name),drums:dr.length},bytes:out.reduce((s,r)=>s+r.length,0)}}
+return{parse,arrange}});
+</script><script>/* ROM をページの中で動かす。const p=new BWPlayer(canvas,romBytes); p.play(); p.pause(); p.vol=0〜1 */
+class BWPlayer{
+ constructor(cv,rom){this.cv=cv;cv.width=256;cv.height=240;this.g=cv.getContext('2d');this.im=this.g.createImageData(256,240);this.px=new Uint32Array(this.im.data.buffer);this.rom=rom;this.v=.7;this.on=false;this.last=0;this.acc=0;this.next=0;this.make();this.tick=this.tick.bind(this);requestAnimationFrame(t=>{this.last=t;this.tick(t)})}
+ make(){this.nes=new NES(this.rom,{sampleRate:this.ac?this.ac.sampleRate:48000,strict:false,seed:1});this.nes.power();this.n=0}
+ set vol(v){this.v=v;if(this.gain)this.gain.gain.value=v}
+ play(){if(!this.ac){const A=window.AudioContext||window.webkitAudioContext;if(A){this.ac=new A();this.gain=this.ac.createGain();this.gain.gain.value=this.v;this.gain.connect(this.ac.destination);if(this.n<2)this.make()}}if(this.ac)this.ac.resume();this.on=true}
+ pause(){this.on=false;if(this.ac)this.ac.suspend()}
+ restart(){this.make();this.next=0;this.play()}
+ stop(){this.on=false;this.dead=true;if(this.ac)this.ac.close()}
+ one(){const p=(navigator.getGamepads?[...navigator.getGamepads()]:[]).find(p=>p&&p.connected);this.nes.pad[0]=(this.key?8:0)|(p&&p.buttons.some(b=>b.pressed)?8:0);this.nes.frame();this.n++;const a=this.nes.takeAudio(),ac=this.ac;if(ac&&ac.state==='running'&&a.length){const b=ac.createBuffer(1,a.length,this.nes.sampleRate);b.copyToChannel(a,0);const s=ac.createBufferSource();s.buffer=b;s.connect(this.gain);if(this.next<ac.currentTime+.004)this.next=ac.currentTime+.03;s.start(this.next);this.next+=a.length/this.nes.sampleRate}}
+ draw(){this.nes.rgba(this.px);this.g.putImageData(this.im,0,0)}
+ /* 音が出ている間は、音の時計で進める */
+ tick(t){if(this.dead)return;requestAnimationFrame(this.tick);const dt=Math.min(100,t-this.last);this.last=t;if(!this.on)return;let k=0;const ac=this.ac;if(ac&&ac.state==='running'){this.acc=0;while(this.next<ac.currentTime+.05&&k<4){this.one();k++}}else{this.acc+=dt;while(this.acc>=16.639&&k<4){this.one();this.acc-=16.639;k++}}if(k)this.draw()}}
+</script><script>
+(()=>{const $=i=>document.getElementById(i),P={"banks": {"127": "DzAEAACsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB42KJAjhdAov+a6I4AII4BII4QQI4VQCwCICwCIBD7qQCqlQCdAAGdAAKdAAOdAASdAAWdAAadAAfo0OapA40AUakBjQFRqQKNAlGpAY0DUalEjQVRqQCNBlGNB1GNE1GNMFGNAFKNAVKNAlKNBFKNI1GNJ1GNK1Gp/o0WUa0F4I0DUiwCIBD7qQKNBFGiAKkAnQBgnQBhnQBinQBjnQBknQBlnQBmnQBnnQBcnQBdnQBenQBf6NDXoh+pgJ0AXJ2gX8oQ9akBjQRRqSAgh+OpJCCH460A4IUXrQHghRipAIUAhRKFE4UUhRWFDYUOhQ+FDIUghRyNAgONAwOFB4UZqaCFAamAhRqNFVGpAoUGqQGFEIUWrQPghRutBOCFHSD+5CwCICwCIBD7IL3jqQCNBSCNBSClEQmAjQAgqQqNASCpgI0EUlilIPADTA/ipRDw9akAhRCiACCi4oULKQGFFKULKQTwDSCi4oUVqQKFBqkAhQelCykI8A4gouKFFyCi4oUYqQGFFqULKRDwEKAAoQDmANAC5gGZAGjI0PKpAIUChQSpYIUDqWSFBSCt4qUCGGnghQKFBJAE5gPmBeYMpQzJBNDmpQsQB6kBhSBMDOIpAvAR5hKlEgmAjRVRqQCFAKmghQFMbeGlEPD8IHfi0Psgd+Lw+3ipAI0AII0BII0EUqIAip0AYJ0AYZ0AYp0AY50AZJ0AZZ0AZp0AZ+jQ5akCjQRRqQCdIFydAF2dAF7o0PSdoF7o0PqpAY0EUakAjTBRqSAgh+OpJCCH40z64CCG4oUiIIbixSLQ9AkAYKkBjRZASo0WQIUhogitFkApA8kBJiHK0PSlIWChAOYA0ALmAQkAYKAAoQDmANAC5gHJQLAKhQqYOGUKqEyv4smAsBrJYCkfhQqpACqFCKUIkQKKkQTIxgoQ9Eyv4smgsBopH4UKpQaRAqUHkQTI5gbQAuYHxgoQ7Uyv4snAsDYpH4UKoQDmANAC5gGqEBMpf5EEogChAOYA0ALmAZECTDPjvQBokQK9gGiRBKIAyMYKENFMr+LJ4LAuKR+FCqEA5gDQAuYBhQihAOYA0ALmAYUJpQiRAqUJkQTI5gjQAuYJxgoQ7Uyv4tABYKEA5gDQAuYBhQahAOYA0ALmAYUHTK/iLAIgjQYgqQCNBiCpAaIgILbjqQCiACC24yC24yC246KAILbjqQGiICC246mqokCNByDK0PpgqT+NBiCpAI0GIIUWphekGKUT8ASmGKQXjgcgjAcgjgcgjAcgjgcgjgcgjAcgjAcgpReOByCNByCNByCNByBgSIpImEjmDqUNyQOwPcUMkANMveSp/Y0UUaURSQEKCgkgpg0YfcrkjQYgvc7kjQYg5g3gAZAI8AwggopMqOQgAIBMqOQgQYVMqOSlD/Bzqf2NFFGlEUkBCgoJIBhtzeSNBiCt0eSNBiAgw4+lEUkBhRGlFY0wUaUUxRPwBIUT5halFvADIL3jpQ7NAuDwCO4AA9AD7gEDqQCFDoUNhQ+FDKkBhRDuAgPQA+4DA6kAjQYgjQYgjQUgjQUgpREJgI0AIKUd8AMgV+VoqGiqaEAAAQECIADgwEitBFKlD9AipQ3JA9AcpQzJBNAWpQ4YaQHNAuCQDKn8jRRRIACAqQGFD2hAqTCNAECNBECNDECNAFCNBFCpgI0IQKkIjQFAjQVAqQCNEFCNAkCNBkCNCkCNDkCNAlCNBlCpD40VQKkDjRVQqQCNA0CNB0CNC0CND0CNA1CNB1CpQI0RQGClHPADxhxgpRsJgI0UUaAAsRkQJ8n/0A3mG6kAhRmpgIUaTFflyf7QB6kAhR1M/uQpf4Uc5hnQAuYaYIUeyEYekCKxGciFHyk/qr2j5o0AQCQfUAaxGciNAkAkHxAGsRnIjQNARh6QIrEZyIUfKT+qvaPmjQRAJB9QBrEZyI0GQCQfEAaxGciNB0BGHpAisRnIhR8pP6q9o+aNAFAkH1AGsRnIjQJQJB8QBrEZyI0DUEYekCKxGciFHyk/qr2j5o0EUCQfUAaxGciNBlAkHxAGsRnIjQdQRh6QI7EZyIUfSqmAkAKp/40IQCQfUAaxGciNCkAkHxAGsRnIjQtARh6QFrEZyIUfKQ8JMI0MQCQfEAaxGciNDkBGHpAmsRnIqqkPjRVAvRbgjRBAvR7gjRFAvQbgjRJAvQ7gjRNAqR+NFUCYGGUZhRmQAuYaYDAxMjM0NTY3ODk6Ozw9Pj9wcXJzdHV2d3h5ent8fX5/sLGys7S1tre4ubq7vL2+v/Dx8vP09fb3+Pn6+/z9/v8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD84ybg0uQ=", "125": "rQBgjQcgrQFgjQcgrQJgjQcgrQNgjQcgrQRgjQcgrQVgjQcgrQZgjQcgrQdgjQcgrQhgjQcgrQlgjQcgrQpgjQcgrQtgjQcgrQxgjQcgrQ1gjQcgrQ5gjQcgrQ9gjQcgrRBgjQcgrRFgjQcgrRJgjQcgrRNgjQcgrRRgjQcgrRVgjQcgrRZgjQcgrRdgjQcgrRhgjQcgrRlgjQcgrRpgjQcgrRtgjQcgrRxgjQcgrR1gjQcgrR5gjQcgrR9gjQcgrSBgjQcgrSFgjQcgrSJgjQcgrSNgjQcgrSRgjQcgrSVgjQcgrSZgjQcgrSdgjQcgrShgjQcgrSlgjQcgrSpgjQcgrStgjQcgrSxgjQcgrS1gjQcgrS5gjQcgrS9gjQcgrTBgjQcgrTFgjQcgrTJgjQcgrTNgjQcgrTRgjQcgrTVgjQcgrTZgjQcgrTdgjQcgrThgjQcgrTlgjQcgrTpgjQcgrTtgjQcgrTxgjQcgrT1gjQcgrT5gjQcgrT9gjQcgrUBgjQcgrUFgjQcgrUJgjQcgrUNgjQcgrURgjQcgrUVgjQcgrUZgjQcgrUdgjQcgrUhgjQcgrUlgjQcgrUpgjQcgrUtgjQcgrUxgjQcgrU1gjQcgrU5gjQcgrU9gjQcgrVBgjQcgrVFgjQcgrVJgjQcgrVNgjQcgrVRgjQcgrVVgjQcgrVZgjQcgrVdgjQcgrVhgjQcgrVlgjQcgrVpgjQcgrVtgjQcgrVxgjQcgrV1gjQcgrV5gjQcgrV9gjQcgrWBgjQcgrWFgjQcgrWJgjQcgrWNgjQcgrWRgjQcgrWVgjQcgrWZgjQcgrWdgjQcgrWhgjQcgrWlgjQcgrWpgjQcgrWtgjQcgrWxgjQcgrW1gjQcgrW5gjQcgrW9gjQcgrXBgjQcgrXFgjQcgrXJgjQcgrXNgjQcgrXRgjQcgrXVgjQcgrXZgjQcgrXdgjQcgrXhgjQcgrXlgjQcgrXpgjQcgrXtgjQcgrXxgjQcgrX1gjQcgrX5gjQcgrX9gjQcgrYBgjQcgrYFgjQcgrYJgjQcgrYNgjQcgrYRgjQcgrYVgjQcgrYZgjQcgrYdgjQcgrYhgjQcgrYlgjQcgrYpgjQcgrYtgjQcgrYxgjQcgrY1gjQcgrY5gjQcgrY9gjQcgrZBgjQcgrZFgjQcgrZJgjQcgrZNgjQcgrZRgjQcgrZVgjQcgrZZgjQcgrZdgjQcgrZhgjQcgrZlgjQcgrZpgjQcgrZtgjQcgrZxgjQcgrZ1gjQcgrZ5gjQcgrZ9gjQcgraBgjQcgraFgjQcgraJgjQcgraNgjQcgraRgjQcgraVgjQcgraZgjQcgradgjQcgrahgjQcgralgjQcgrapgjQcgratgjQcgraxgjQcgra1gjQcgra5gjQcgra9gjQcgrbBgjQcgrbFgjQcgrbJgjQcgrbNgjQcgrbRgjQcgrbVgjQcgrbZgjQcgrbdgjQcgrbhgjQcgrblgjQcgrbpgjQcgrbtgjQcgrbxgjQcgrb1gjQcgrb5gjQcgrb9gjQcgrcBgjQcgrcFgjQcgrcJgjQcgrcNgjQcgrcRgjQcgrcVgjQcgrcZgjQcgrcdgjQcgrchgjQcgrclgjQcgrcpgjQcgrctgjQcgrcxgjQcgrc1gjQcgrc5gjQcgrc9gjQcgrdBgjQcgrdFgjQcgrdJgjQcgrdNgjQcgrdRgjQcgrdVgjQcgrdZgjQcgrddgjQcgrdhgjQcgrdlgjQcgrdpgjQcgrdtgjQcgrdxgjQcgrd1gjQcgrd5gjQcgrd9gjQcgYK3gYI0HIK3hYI0HIK3iYI0HIK3jYI0HIK3kYI0HIK3lYI0HIK3mYI0HIK3nYI0HIK3oYI0HIK3pYI0HIK3qYI0HIK3rYI0HIK3sYI0HIK3tYI0HIK3uYI0HIK3vYI0HIK3wYI0HIK3xYI0HIK3yYI0HIK3zYI0HIK30YI0HIK31YI0HIK32YI0HIK33YI0HIK34YI0HIK35YI0HIK36YI0HIK37YI0HIK38YI0HIK39YI0HIK3+YI0HIK3/YI0HIK0AYY0HIK0BYY0HIK0CYY0HIK0DYY0HIK0EYY0HIK0FYY0HIK0GYY0HIK0HYY0HIK0IYY0HIK0JYY0HIK0KYY0HIK0LYY0HIK0MYY0HIK0NYY0HIK0OYY0HIK0PYY0HIK0QYY0HIK0RYY0HIK0SYY0HIK0TYY0HIK0UYY0HIK0VYY0HIK0WYY0HIK0XYY0HIK0YYY0HIK0ZYY0HIK0aYY0HIK0bYY0HIK0cYY0HIK0dYY0HIK0eYY0HIK0fYY0HIK0gYY0HIK0hYY0HIK0iYY0HIK0jYY0HIK0kYY0HIK0lYY0HIK0mYY0HIK0nYY0HIK0oYY0HIK0pYY0HIK0qYY0HIK0rYY0HIK0sYY0HIK0tYY0HIK0uYY0HIK0vYY0HIK0wYY0HIK0xYY0HIK0yYY0HIK0zYY0HIK00YY0HIK01YY0HIK02YY0HIK03YY0HIK04YY0HIK05YY0HIK06YY0HIK07YY0HIK08YY0HIK09YY0HIK0+YY0HIK0/YY0HIK1AYY0HIK1BYY0HIK1CYY0HIK1DYY0HIK1EYY0HIK1FYY0HIK1GYY0HIK1HYY0HIK1IYY0HIK1JYY0HIK1KYY0HIK1LYY0HIK1MYY0HIK1NYY0HIK1OYY0HIK1PYY0HIK1QYY0HIK1RYY0HIK1SYY0HIK1TYY0HIK1UYY0HIK1VYY0HIK1WYY0HIK1XYY0HIK1YYY0HIK1ZYY0HIK1aYY0HIK1bYY0HIK1cYY0HIK1dYY0HIK1eYY0HIK1fYY0HIK1gYY0HIK1hYY0HIK1iYY0HIK1jYY0HIK1kYY0HIK1lYY0HIK1mYY0HIK1nYY0HIK1oYY0HIK1pYY0HIK1qYY0HIK1rYY0HIK1sYY0HIK1tYY0HIK1uYY0HIK1vYY0HIK1wYY0HIK1xYY0HIK1yYY0HIK1zYY0HIK10YY0HIK11YY0HIK12YY0HIK13YY0HIK14YY0HIK15YY0HIK16YY0HIK17YY0HIK18YY0HIK19YY0HIK1+YY0HIK1/YY0HIK2AYY0HIK2BYY0HIK2CYY0HIK2DYY0HIK2EYY0HIK2FYY0HIK2GYY0HIK2HYY0HIK2IYY0HIK2JYY0HIK2KYY0HIK2LYY0HIK2MYY0HIK2NYY0HIK2OYY0HIK2PYY0HIK2QYY0HIK2RYY0HIK2SYY0HIK2TYY0HIK2UYY0HIK2VYY0HIK2WYY0HIK2XYY0HIK2YYY0HIK2ZYY0HIK2aYY0HIK2bYY0HIK2cYY0HIK2dYY0HIK2eYY0HIK2fYY0HIK2gYY0HIK2hYY0HIK2iYY0HIK2jYY0HIK2kYY0HIK2lYY0HIK2mYY0HIK2nYY0HIK2oYY0HIK2pYY0HIK2qYY0HIK2rYY0HIK2sYY0HIK2tYY0HIK2uYY0HIK2vYY0HIK2wYY0HIK2xYY0HIK2yYY0HIK2zYY0HIK20YY0HIK21YY0HIK22YY0HIK23YY0HIK24YY0HIK25YY0HIK26YY0HIK27YY0HIK28YY0HIK29YY0HIK2+YY0HIK2/YY0HIGCtwGGNByCtwWGNByCtwmGNByCtw2GNByCtxGGNByCtxWGNByCtxmGNByCtx2GNByCtyGGNByCtyWGNByCtymGNByCty2GNByCtzGGNByCtzWGNByCtzmGNByCtz2GNByCt0GGNByCt0WGNByCt0mGNByCt02GNByCt1GGNByCt1WGNByCt1mGNByCt12GNByCt2GGNByCt2WGNByCt2mGNByCt22GNByCt3GGNByCt3WGNByCt3mGNByCt32GNByCt4GGNByCt4WGNByCt4mGNByCt42GNByCt5GGNByCt5WGNByCt5mGNByCt52GNByCt6GGNByCt6WGNByCt6mGNByCt62GNByCt7GGNByCt7WGNByCt7mGNByCt72GNByCt8GGNByCt8WGNByCt8mGNByCt82GNByCt9GGNByCt9WGNByCt9mGNByCt92GNByCt+GGNByCt+WGNByCt+mGNByCt+2GNByCt/GGNByCt/WGNByCt/mGNByCt/2GNByCtAGKNByCtAWKNByCtAmKNByCtA2KNByCtBGKNByCtBWKNByCtBmKNByCtB2KNByCtCGKNByCtCWKNByCtCmKNByCtC2KNByCtDGKNByCtDWKNByCtDmKNByCtD2KNByCtEGKNByCtEWKNByCtEmKNByCtE2KNByCtFGKNByCtFWKNByCtFmKNByCtF2KNByCtGGKNByCtGWKNByCtGmKNByCtG2KNByCtHGKNByCtHWKNByCtHmKNByCtH2KNByCtIGKNByCtIWKNByCtImKNByCtI2KNByCtJGKNByCtJWKNByCtJmKNByCtJ2KNByCtKGKNByCtKWKNByCtKmKNByCtK2KNByCtLGKNByCtLWKNByCtLmKNByCtL2KNByCtMGKNByCtMWKNByCtMmKNByCtM2KNByCtNGKNByCtNWKNByCtNmKNByCtN2KNByCtOGKNByCtOWKNByCtOmKNByCtO2KNByCtPGKNByCtPWKNByCtPmKNByCtP2KNByCtQGKNByCtQWKNByCtQmKNByCtQ2KNByCtRGKNByCtRWKNByCtRmKNByCtR2KNByCtSGKNByCtSWKNByCtSmKNByCtS2KNByCtTGKNByCtTWKNByCtTmKNByCtT2KNByCtUGKNByCtUWKNByCtUmKNByCtU2KNByCtVGKNByCtVWKNByCtVmKNByCtV2KNByCtWGKNByCtWWKNByCtWmKNByCtW2KNByCtXGKNByCtXWKNByCtXmKNByCtX2KNByCtYGKNByCtYWKNByCtYmKNByCtY2KNByCtZGKNByCtZWKNByCtZmKNByCtZ2KNByCtaGKNByCtaWKNByCtamKNByCta2KNByCtbGKNByCtbWKNByCtbmKNByCtb2KNByCtcGKNByCtcWKNByCtcmKNByCtc2KNByCtdGKNByCtdWKNByCtdmKNByCtd2KNByCteGKNByCteWKNByCtemKNByCte2KNByCtfGKNByCtfWKNByCtfmKNByCtf2KNByCtgGKNByCtgWKNByCtgmKNByCtg2KNByCthGKNByCthWKNByCthmKNByCth2KNByCtiGKNByCtiWKNByCtimKNByCti2KNByCtjGKNByCtjWKNByCtjmKNByCtj2KNByCtkGKNByCtkWKNByCtkmKNByCtk2KNByCtlGKNByCtlWKNByCtlmKNByCtl2KNByCtmGKNByCtmWKNByCtmmKNByCtm2KNByCtnGKNByCtnWKNByCtnmKNByCtn2KNByBgraBijQcgraFijQcgraJijQcgraNijQcgraRijQcgraVijQcgraZijQcgradijQcgrahijQcgralijQcgrapijQcgratijQcgraxijQcgra1ijQcgra5ijQcgra9ijQcgrbBijQcgrbFijQcgrbJijQcgrbNijQcgrbRijQcgrbVijQcgrbZijQcgrbdijQcgrbhijQcgrblijQcgrbpijQcgrbtijQcgrbxijQcgrb1ijQcgrb5ijQcgrb9ijQcgrcBijQcgrcFijQcgrcJijQcgrcNijQcgrcRijQcgrcVijQcgrcZijQcgrcdijQcgrchijQcgrclijQcgrcpijQcgrctijQcgrcxijQcgrc1ijQcgrc5ijQcgrc9ijQcgrdBijQcgrdFijQcgrdJijQcgrdNijQcgrdRijQcgrdVijQcgrdZijQcgrddijQcgrdhijQcgrdlijQcgrdpijQcgrdtijQcgrdxijQcgrd1ijQcgrd5ijQcgrd9ijQcgreBijQcgreFijQcgreJijQcgreNijQcgreRijQcgreVijQcgreZijQcgredijQcgrehijQcgrelijQcgrepijQcgretijQcgrexijQcgre1ijQcgre5ijQcgre9ijQcgrfBijQcgrfFijQcgrfJijQcgrfNijQcgrfRijQcgrfVijQcgrfZijQcgrfdijQcgrfhijQcgrflijQcgrfpijQcgrftijQcgrfxijQcgrf1ijQcgrf5ijQcgrf9ijQcgrQBjjQcgrQFjjQcgrQJjjQcgrQNjjQcgrQRjjQcgrQVjjQcgrQZjjQcgrQdjjQcgrQhjjQcgrQljjQcgrQpjjQcgrQtjjQcgrQxjjQcgrQ1jjQcgrQ5jjQcgrQ9jjQcgrRBjjQcgrRFjjQcgrRJjjQcgrRNjjQcgrRRjjQcgrRVjjQcgrRZjjQcgrRdjjQcgrRhjjQcgrRljjQcgrRpjjQcgrRtjjQcgrRxjjQcgrR1jjQcgrR5jjQcgrR9jjQcgrSBjjQcgrSFjjQcgrSJjjQcgrSNjjQcgrSRjjQcgrSVjjQcgrSZjjQcgrSdjjQcgrShjjQcgrSljjQcgrSpjjQcgrStjjQcgrSxjjQcgrS1jjQcgrS5jjQcgrS9jjQcgrTBjjQcgrTFjjQcgrTJjjQcgrTNjjQcgrTRjjQcgrTVjjQcgrTZjjQcgrTdjjQcgrThjjQcgrTljjQcgrTpjjQcgrTtjjQcgrTxjjQcgrT1jjQcgrT5jjQcgrT9jjQcgrUBjjQcgrUFjjQcgrUJjjQcgrUNjjQcgrURjjQcgrUVjjQcgrUZjjQcgrUdjjQcgrUhjjQcgrUljjQcgrUpjjQcgrUtjjQcgrUxjjQcgrU1jjQcgrU5jjQcgrU9jjQcgrVBjjQcgrVFjjQcgrVJjjQcgrVNjjQcgrVRjjQcgrVVjjQcgrVZjjQcgrVdjjQcgrVhjjQcgrVljjQcgrVpjjQcgrVtjjQcgrVxjjQcgrV1jjQcgrV5jjQcgrV9jjQcgrWBjjQcgrWFjjQcgrWJjjQcgrWNjjQcgrWRjjQcgrWVjjQcgrWZjjQcgrWdjjQcgrWhjjQcgrWljjQcgrWpjjQcgrWtjjQcgrWxjjQcgrW1jjQcgrW5jjQcgrW9jjQcgrXBjjQcgrXFjjQcgrXJjjQcgrXNjjQcgrXRjjQcgrXVjjQcgrXZjjQcgrXdjjQcgrXhjjQcgrXljjQcgrXpjjQcgrXtjjQcgrXxjjQcgrX1jjQcgrX5jjQcgrX9jjQcgYA==", "124": "rQBkjSBcrQFkjSFcrQJkjSJcrQNkjSNcrQRkjSRcrQVkjSVcrQZkjSZcrQdkjSdcrQhkjShcrQlkjSlcrQpkjSpcrQtkjStcrQxkjSxcrQ1kjS1crQ5kjS5crQ9kjS9crRBkjTBcrRFkjTFcrRJkjTJcrRNkjTNcrRRkjTRcrRVkjTVcrRZkjTZcrRdkjTdcrRhkjThcrRlkjTlcrRpkjTpcrRtkjTtcrRxkjTxcrR1kjT1crR5kjT5crR9kjT9crSBkjUBcrSFkjUFcrSJkjUJcrSNkjUNcrSRkjURcrSVkjUVcrSZkjUZcrSdkjUdcrShkjUhcrSlkjUlcrSpkjUpcrStkjUtcrSxkjUxcrS1kjU1crS5kjU5crS9kjU9crTBkjVBcrTFkjVFcrTJkjVJcrTNkjVNcrTRkjVRcrTVkjVVcrTZkjVZcrTdkjVdcrThkjVhcrTlkjVlcrTpkjVpcrTtkjVtcrTxkjVxcrT1kjV1crT5kjV5crT9kjV9crUBkjWBcrUFkjWFcrUJkjWJcrUNkjWNcrURkjWRcrUVkjWVcrUZkjWZcrUdkjWdcrUhkjWhcrUlkjWlcrUpkjWpcrUtkjWtcrUxkjWxcrU1kjW1crU5kjW5crU9kjW9crVBkjXBcrVFkjXFcrVJkjXJcrVNkjXNcrVRkjXRcrVVkjXVcrVZkjXZcrVdkjXdcrVhkjXhcrVlkjXlcrVpkjXpcrVtkjXtcrVxkjXxcrV1kjX1crV5kjX5crV9kjX9crWBkjYBcrWFkjYFcrWJkjYJcrWNkjYNcrWRkjYRcrWVkjYVcrWZkjYZcrWdkjYdcrWhkjYhcrWlkjYlcrWpkjYpcrWtkjYtcrWxkjYxcrW1kjY1crW5kjY5crW9kjY9crXBkjZBcrXFkjZFcrXJkjZJcrXNkjZNcrXRkjZRcrXVkjZVcrXZkjZZcrXdkjZdcrXhkjZhcrXlkjZlcrXpkjZpcrXtkjZtcrXxkjZxcrX1kjZ1crX5kjZ5crX9kjZ9crYBkjaBcrYFkjaFcrYJkjaJcrYNkjaNcrYRkjaRcrYVkjaVcrYZkjaZcrYdkjadcrYhkjahcrYlkjalcrYpkjapcrYtkjatcrYxkjaxcrY1kja1crY5kja5crY9kja9crZBkjbBcrZFkjbFcrZJkjbJcrZNkjbNcrZRkjbRcrZVkjbVcrZZkjbZcrZdkjbdcrZhkjbhcrZlkjblcrZpkjbpcrZtkjbtcrZxkjbxcrZ1kjb1crZ5kjb5crZ9kjb9craBkjcBcraFkjcFcraJkjcJcraNkjcNcraRkjcRcraVkjcVcraZkjcZcradkjcdcrahkjchcralkjclcrapkjcpcratkjctcraxkjcxcra1kjc1cra5kjc5cra9kjc9crbBkjdBcrbFkjdFcrbJkjdJcrbNkjdNcrbRkjdRcrbVkjdVcrbZkjdZcrbdkjddcrbhkjdhcrblkjdlcrbpkjdpcrbtkjdtcrbxkjdxcrb1kjd1crb5kjd5crb9kjd9crcBkjeBcrcFkjeFcrcJkjeJcrcNkjeNcrcRkjeRcrcVkjeVcrcZkjeZcrcdkjedcrchkjehcrclkjelcrcpkjepcrctkjetcrcxkjexcrc1kje1crc5kje5crc9kje9crdBkjfBcrdFkjfFcrdJkjfJcrdNkjfNcrdRkjfRcrdVkjfVcrdZkjfZcrddkjfdcrdhkjfhcrdlkjflcrdpkjfpcrdtkjftcrdxkjfxcrd1kjf1crd5kjf5crd9kjf9creBkjQBdreFkjQFdreJkjQJdreNkjQNdreRkjQRdreVkjQVdreZkjQZdredkjQddrehkjQhdrelkjQldrepkjQpdretkjQtdrexkjQxdre1kjQ1dre5kjQ5dre9kjQ9drfBkjRBdrfFkjRFdrfJkjRJdrfNkjRNdrfRkjRRdrfVkjRVdrfZkjRZdrfdkjRddrfhkjRhdrflkjRldrfpkjRpdrftkjRtdrfxkjRxdrf1kjR1drf5kjR5drf9kjR9drQBljSBdrQFljSFdrQJljSJdrQNljSNdrQRljSRdrQVljSVdrQZljSZdrQdljSddrQhljShdrQlljSldrQpljSpdrQtljStdrQxljSxdrQ1ljS1drQ5ljS5drQ9ljS9drRBljTBdrRFljTFdrRJljTJdrRNljTNdrRRljTRdrRVljTVdrRZljTZdrRdljTddrRhljThdrRlljTldrRpljTpdrRtljTtdrRxljTxdrR1ljT1drR5ljT5drR9ljT9drSBljUBdrSFljUFdrSJljUJdrSNljUNdrSRljURdrSVljUVdrSZljUZdrSdljUddrShljUhdrSlljUldrSpljUpdrStljUtdrSxljUxdrS1ljU1drS5ljU5drS9ljU9drTBljVBdrTFljVFdrTJljVJdrTNljVNdrTRljVRdrTVljVVdrTZljVZdrTdljVddrThljVhdrTlljVldrTpljVpdrTtljVtdrTxljVxdrT1ljV1drT5ljV5drT9ljV9drUBljWBdrUFljWFdrUJljWJdrUNljWNdrURljWRdrUVljWVdrUZljWZdrUdljWddrUhljWhdrUlljWldrUpljWpdrUtljWtdrUxljWxdrU1ljW1drU5ljW5drU9ljW9drVBljXBdrVFljXFdrVJljXJdrVNljXNdrVRljXRdrVVljXVdrVZljXZdrVdljXddrVhljXhdrVlljXldrVpljXpdrVtljXtdrVxljXxdrV1ljX1drV5ljX5drV9ljX9drWBljYBdrWFljYFdrWJljYJdrWNljYNdrWRljYRdrWVljYVdrWZljYZdrWdljYddrWhljYhdrWlljYldrWpljYpdrWtljYtdrWxljYxdrW1ljY1drW5ljY5drW9ljY9drXBljZBdrXFljZFdrXJljZJdrXNljZNdrXRljZRdrXVljZVdrXZljZZdrXdljZddrXhljZhdrXlljZldrXpljZpdrXtljZtdrXxljZxdrX1ljZ1drX5ljZ5drX9ljZ9drYBljaBdrYFljaFdrYJljaJdrYNljaNdrYRljaRdrYVljaVdrYZljaZdrYdljaddrYhljahdrYlljaldrYpljapdrYtljatdrYxljaxdrY1lja1drY5lja5drY9lja9drZBljbBdrZFljbFdrZJljbJdrZNljbNdrZRljbRdrZVljbVdrZZljbZdrZdljbddrZhljbhdrZlljbldrZpljbpdrZtljbtdrZxljbxdrZ1ljb1drZ5ljb5drZ9ljb9draBljcBdraFljcFdraJljcJdraNljcNdraRljcRdraVljcVdraZljcZdradljcddrahljchdralljcldrapljcpdratljctdraxljcxdra1ljc1dra5ljc5dra9ljc9drbBljdBdrbFljdFdrbJljdJdrbNljdNdrbRljdRdrbVljdVdrbZljdZdrbdljdddrbhljdhdrblljdldrbpljdpdrbtljdtdrbxljdxdrb1ljd1drb5ljd5drb9ljd9drcBljeBdrcFljeFdrcJljeJdrcNljeNdrcRljeRdrcVljeVdrcZljeZdrcdljeddrchljehdrclljeldrcpljepdrctljetdrcxljexdrc1lje1drc5lje5drc9lje9drdBljfBdrdFljfFdrdJljfJdrdNljfNdrdRljfRdrdVljfVdrdZljfZdrddljfddrdhljfhdrdlljfldrdpljfpdrdtljftdrdxljfxdrd1ljf1drd5ljf5drd9ljf9dreBljQBereFljQFereJljQJereNljQNereRljQRereVljQVereZljQZeredljQderehljQherelljQlerepljQperetljQterexljQxere1ljQ1ere5ljQ5ere9ljQ9erfBljRBerfFljRFerfJljRJerfNljRNerfRljRRerfVljRVerfZljRZerfdljRderfhljRherflljRlerfpljRperftljRterfxljRxerf1ljR1erf5ljR5erf9ljR9erQBmjSBerQFmjSFerQJmjSJerQNmjSNerQRmjSRerQVmjSVerQZmjSZerQdmjSderQhmjSherQlmjSlerQpmjSperQtmjSterQxmjSxerQ1mjS1erQ5mjS5erQ9mjS9erRBmjTBerRFmjTFerRJmjTJerRNmjTNerRRmjTRerRVmjTVerRZmjTZerRdmjTderRhmjTherRlmjTlerRpmjTperRtmjTterRxmjTxerR1mjT1erR5mjT5erR9mjT9erSBmjUBerSFmjUFerSJmjUJerSNmjUNerSRmjURerSVmjUVerSZmjUZerSdmjUderShmjUherSlmjUlerSpmjUperStmjUterSxmjUxerS1mjU1erS5mjU5erS9mjU9erTBmjVBerTFmjVFerTJmjVJerTNmjVNerTRmjVRerTVmjVVerTZmjVZerTdmjVderThmjVherTlmjVlerTpmjVperTtmjVterTxmjVxerT1mjV1erT5mjV5erT9mjV9erUBmjWBerUFmjWFerUJmjWJerUNmjWNerURmjWRerUVmjWVerUZmjWZerUdmjWderUhmjWherUlmjWlerUpmjWperUtmjWterUxmjWxerU1mjW1erU5mjW5erU9mjW9erVBmjXBerVFmjXFerVJmjXJerVNmjXNerVRmjXRerVVmjXVerVZmjXZerVdmjXderVhmjXherVlmjXlerVpmjXperVtmjXterVxmjXxerV1mjX1erV5mjX5erV9mjX9erWBmjYBerWFmjYFerWJmjYJerWNmjYNerWRmjYRerWVmjYVerWZmjYZerWdmjYderWhmjYherWlmjYlerWpmjYperWtmjYterWxmjYxerW1mjY1erW5mjY5erW9mjY9erXBmjZBerXFmjZFerXJmjZJerXNmjZNerXRmjZRerXVmjZVerXZmjZZerXdmjZderXhmjZherXlmjZlerXpmjZperXtmjZterXxmjZxerX1mjZ1erX5mjZ5erX9mjZ9erYBmjaBerYFmjaFerYJmjaJerYNmjaNerYRmjaRerYVmjaVerYZmjaZerYdmjaderYhmjaherYlmjalerYpmjaperYtmjaterYxmjaxerY1mja1erY5mja5erY9mja9erZBmjbBerZFmjbFerZJmjbJerZNmjbNerZRmjbRerZVmjbVerZZmjbZerZdmjbderZhmjbherZlmjblerZpmjbperZtmjbterZxmjbxerZ1mjb1erZ5mjb5erZ9mjb9eraBmjcBeraFmjcFeraJmjcJeraNmjcNeraRmjcReraVmjcVeraZmjcZeradmjcderahmjcheralmjclerapmjcperatmjcteraxmjcxera1mjc1era5mjc5era9mjc9erbBmjdBerbFmjdFerbJmjdJerbNmjdNerbRmjdRerbVmjdVerbZmjdZerbdmjdderbhmjdherblmjdlerbpmjdperbtmjdterbxmjdxerb1mjd1erb5mjd5erb9mjd9ercBmjeBercFmjeFercJmjeJercNmjeNercRmjeRercVmjeVercZmjeZercdmjederchmjeherclmjelercpmjeperctmjetercxmjexerc1mje1erc5mje5erc9mje9erdBmjfBerdFmjfFerdJmjfJerdNmjfNerdRmjfRerdVmjfVerdZmjfZerddmjfderdhmjfherdlmjflerdpmjfperdtmjfterdxmjfxerd1mjf1erd5mjf5erd9mjf9ereBmjQBfreFmjQFfreJmjQJfreNmjQNfreRmjQRfreVmjQVfreZmjQZfredmjQdfrehmjQhfrelmjQlfrepmjQpfretmjQtfrexmjQxfre1mjQ1fre5mjQ5fre9mjQ9frfBmjRBfrfFmjRFfrfJmjRJfrfNmjRNfrfRmjRRfrfVmjRVfrfZmjRZfrfdmjRdfrfhmjRhfrflmjRlfrfpmjRpfrftmjRtfrfxmjRxfrf1mjR1frf5mjR5frf9mjR9frQBnjSBfrQFnjSFfrQJnjSJfrQNnjSNfrQRnjSRfrQVnjSVfrQZnjSZfrQdnjSdfrQhnjShfrQlnjSlfrQpnjSpfrQtnjStfrQxnjSxfrQ1njS1frQ5njS5frQ9njS9frRBnjTBfrRFnjTFfrRJnjTJfrRNnjTNfrRRnjTRfrRVnjTVfrRZnjTZfrRdnjTdfrRhnjThfrRlnjTlfrRpnjTpfrRtnjTtfrRxnjTxfrR1njT1frR5njT5frR9njT9frSBnjUBfrSFnjUFfrSJnjUJfrSNnjUNfrSRnjURfrSVnjUVfrSZnjUZfrSdnjUdfrShnjUhfrSlnjUlfrSpnjUpfrStnjUtfrSxnjUxfrS1njU1frS5njU5frS9njU9frTBnjVBfrTFnjVFfrTJnjVJfrTNnjVNfrTRnjVRfrTVnjVVfrTZnjVZfrTdnjVdfrThnjVhfrTlnjVlfrTpnjVpfrTtnjVtfrTxnjVxfrT1njV1frT5njV5frT9njV9frUBnjWBfrUFnjWFfrUJnjWJfrUNnjWNfrURnjWRfrUVnjWVfrUZnjWZfrUdnjWdfrUhnjWhfrUlnjWlfrUpnjWpfrUtnjWtfrUxnjWxfrU1njW1frU5njW5frU9njW9frVBnjXBfrVFnjXFfrVJnjXJfrVNnjXNfrVRnjXRfrVVnjXVfrVZnjXZfrVdnjXdfrVhnjXhfrVlnjXlfrVpnjXpfrVtnjXtfrVxnjXxfrV1njX1frV5njX5frV9njX9frWBnjYBfrWFnjYFfrWJnjYJfrWNnjYNfrWRnjYRfrWVnjYVfrWZnjYZfrWdnjYdfrWhnjYhfrWlnjYlfrWpnjYpfrWtnjYtfrWxnjYxfrW1njY1frW5njY5frW9njY9frXBnjZBfrXFnjZFfrXJnjZJfrXNnjZNfrXRnjZRfrXVnjZVfrXZnjZZfrXdnjZdfrXhnjZhfrXlnjZlfrXpnjZpfrXtnjZtfrXxnjZxfrX1njZ1frX5njZ5frX9njZ9fYA=="}, "sym": {"tk": 14, "fin": 32, "slips": 768, "shown": 770, "cfg": 57344, "cfg_dark": 57344, "cfg_light": 57345, "cfg_k": 57346, "cfg_abk": 57347, "cfg_aud": 57348, "cfg_line": 57349, "cfg_dadr": 57350, "cfg_dlen": 57358, "cfg_drate": 57366, "cfg_dlev": 57374}, "drums": [["kick", 24, "/////68AIIKAgIAQkqSq2rZ77/u+d3drrSolSUSECCFEJElKVVVr2253d3e727a1VlVVSkmSJBKJRCJJSkqlqqpara1t27bttm1rW2u1qlaqSqVSUpKSJClJSlJKKZUqVVVVrVqt1lpra2ttba211mq1alVVVVVVqVKlVEqllFJKKaWUSqlSqUpVpaqqqlXVqlatWq1Wa7VardVq1WrVqlZVq6qqqqqqKlWVqlSlSqVKpUqlSqVKlSpVqUpVlaqqqqqqqqqqalXVqmpVq1rVqlatalWrWtWqalW1qqpaVVVVVVVVVaWqqlJVlapSVakqVaUqVaWqVFWqKlVVqqqqVFVVVVVVVVVVVdWqqqpWVdWqqlVVq6pWVauqWlW1qqpaVVXVqqqqqqqqqqqqqqqqUlVVVamqqlRVlaqqUlWVqqpUVVWqqqpUVVVVqaqqqqqqqqqqqqqqqqpVVVVVraqqqlVVVa2qqlpVVdWqqqpqVVVVVVWrqqqqqqqqqqqqqqpSVVVVVVWpqqqqUlVVVamqqipVVVVVqqqqqqpUVVVVVVVVVVVVVVVVVVVVVVVVVauqqqqqalVVVVW1qqqqqlpVVVVVVbWqqqqqqqqqqqqqqqqqqqqqqqqqqkpVVVVVVVWqqqqqqlRVVVVVVaWqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqVVVVVVVVVQ=="], ["snare", 24, "8P//MnvGAwAMAPB/nH384D+3F9hBQGAYYs7a94//ywOQFkYQe56BOOEnetP/wfc3eSBQAAcDB3jv/w8+vgeRmuI/AR0EmMNfUvzyNX7kwb/hIbA41AEbAM6H794fP/B3h/kAK4NB/gEHtN8ANnD+AP4/3pn8mDw5QGjwAz5QAuzdf+eJsz4M+J8OHoAGvlEC/+nAxLT3LGe8yVfwHzwBD9DfAMBnMHYH+g9uX9uB9mL8NYRJNcNw4HwOMvqDE/jlgD8H/13Zf0Bw7AE9wDYIGPg3/A94/yjwL/Af+MJgNhzA/8BjMw57ELC98Lf0l0Hwn6Y7QB9PwIaAHsufwZD/BR3wZX/5hLxDAvH7oviJKRqANzo+PKSfwS/9lJH18IeOwB2P5oAOrNJnPA7g+2HcqCl8t/gfwBwzeiUn4OCNd8gDPR74wP+xkPPCt4B/oDfgg3DPDwC3G/lFfDg6hfg6Z5fyFkcQ++A09mGcByLyfQfQRz/Q+oTrLMYlpx9swNN8cHhQ8yBtmrtg6m+GnBm5D48egOfZOCmZcVbWoAd+50Qqi+t5xFpJ3oE/wksblnrBmCmpm+I2ZrqB5ycOF3xTjXzB7LE04Un44YEbJ/GH4g/egFdtaxTN4ckPxi05sEPe8JAf9OCL03iJHZYfeBdOJq8G+AYf2oEvmPMYTzbJD/Kc+Bo27hDLrGMOTh2sHorrciksfij6AzdznMNjqyjlzUS5nCljjpZTpqUr3Eymeeo4VDeNxM+E3FmWcQzTXFGu8uQ52CyLXarqWBnLjSbZWGvow0acyZXpyWwmM9wl9dDJlqxOWUodzYPlYcNLORpnVkuueKGtHrINnmI9qik6Z6yYNsbKxlZpVlnJWqVpGZuyqkYtK8tKlZlWVlWqqqqaaqqqqqrKqtI0VVVVVVVVVVU="], ["tom", 24, "//+/bYFSKZGICCEikiRVVW3tdnf3brdtrapSSiIREZFIpKRKrdrabre73W5rq1apkpJEIpFIkqRUqlqtte223Xbb2mpVVamkJEkkSaQkpVJVtVpr27Zt27a1VquqUiklSZIkJUkppaqqarXWtrZtW1trrVpVqVIpKUlKkpJSSlWqalVrrbWtra2ttVpVK1WlUkkpKSkppZQqVVVVq1Zrba2ttdZataqqqiqVSimlpJRSKpWqSrWqWrVWa6211lqtWlVVVVWqVCqllFIplUpVqqqqWtVqtVqrtVarVauqqqqqUqVSqVRKpVKpUlWValVVq1ar1Wq1WrVqVdWqSlWVKlUqlUqVSpWqUlVVVdWqWrVqtVq1atWqalVVVamqVKVKpUqVKlWpqlJVVauqWtWqVatWrWpVtaqqqqpKVaUqVapSpSpVpaqqqqqqqlW1qlatalWrqlVVVVVVVVWqKlWpSlWqSlWVqqqqqqpWVa2qVbWqVdWqqlZVVVWVqqpSVapKVamqVFVVqqqqWlVVtapaVauqVVWrqqqqqqqqqlRVqapSVamqUlVVVVVVVVVVq6paVbWqalVV1aqqqqqqVFVVqqpSVaWqqlRVVVVVVVVVraqqVlW1qqpWVVVVVVVVVVVVqaoqVVWlqqpKVVVVVVVV1aqqqlZVVauqqlZVVVVVVVVVpaqqKlVVlaqqqkpVVVVVVbWqqqpqVVXVqqqqqlZVVVVVpaqqqqpUVVWlqqqqqlJVVVWtqqqqqlpVVVWtqqqqqqqqqqqqqqpKVVVVVaWqqqqqqqqqqqqqqqqqalVVVVVVVVVVVVVVVVVVVVVVVVVVVQ=="], ["clang", 24, "//+UIFWi/wWAd7cCoBVg//8KAbtB9C1Rtf8XAJhE3d9vAPQuolJpK/X/AUCkttX+FaBuqwSi3VT/VwKAuqu0b0qquisAdFu7dysBoG+larVVqXcBILXvtbYVgOq2iqR7S20rAYj+vtJWRSR1WwR171pVJQFk/61UVVOStkVI9vsqpRKB6nsrSdsqqqpEpP1vSVKSJOvdJGq3pSSVEun+myRKlVJ1m6Ta3ZKQSknt9yoiVSupalWq9m5CSFVp7V4lkrWlpLSqqvuWIJRWq7atElXbkkjWqrbbShBpa1W1VSm1rUKk2tbaVkVItTVVVmuq2ioh0nZr1aoiUtsqqWpbVa2KiLS7VVVVSaqtSlLd1ipVRaTabZWqVilVqyRlu6tKlZKk7VYptValqlJK2t2WlCql1LaWUrW1lFKlVO2uKSlVlaq1SmVtqySlKtW2rZJUtVJpVVXatipJqqqqbSspVatKqVpVta1KpKpaVWtVUrVWkqpqVVurJKlqVVWrqtJqlSTVWqtWS0mq1kpVtaqqViVJtbWqVZWSaq1SqbWqWlVKUm2rqqqqVNWqlKqtVVWppNTWqqqqqlK1SqlqW1WpSqWqrapSq6oqVZWq1laVqlSlWqtKVWuVSlWlqm1VpVRVVVWrVNVWlVJVqlpbVUpVK1VVVVWtVSWVWlXVWqVUrapUVVXValVJqVZVtaoq1aoqlVpVrVqVUmpVVbWqqqqqSqlarapWqVRVrVRVq6qqqlKq1qqqqipV1SpVVauqqiqlqtWqVFVVqVWlqqpVVamqVNWqqqqqVFVVVapVVVWVqqqqqqqqqqoqVVVVVVVVVVVVVQ=="]]},W=256,H=224,PAR=8/7,v=$('v'),HEX=i=>NES.PALETTE[i],rgb=i=>[1,3,5].map(k=>parseInt(HEX(i).slice(k,k+2),16)),lum=i=>{const c=rgb(i);return c[0]*.3+c[1]*.59+c[2]*.11};
+let src=null,dur=0,vw=0,vh=0,dk=0x0f,lt=0x30,slot='d',pals=[],midi=null,busy=false,stop=false,emu=null,name='movie';
+const work=new OffscreenCanvas(W,H),wg=work.getContext('2d',{willReadFrequently:true});wg.imageSmoothingQuality='high';
+/* 見本：色つきの、くるくる回る物（このページで描く） */
+const demo=(g,t)=>{const b=t*2.5;g.fillStyle=`hsl(${210+20*Math.sin(t)} 60% 22%)`;g.fillRect(0,0,640,490);g.fillStyle='#ffe28a';g.beginPath();g.arc(480,120,60,0,7);g.fill();g.fillStyle='#2f7a4a';for(let i=0;i<5;i++){g.beginPath();g.arc((i*190-t*70%190+0)-60,470,120,0,7);g.fill()}g.save();g.translate(270,270-90*Math.abs(Math.sin(b*Math.PI/2)));g.rotate(t*1.6);for(let i=0;i<10;i++){g.fillStyle=i%2?'#f2f2f2':'#d8473a';g.beginPath();g.moveTo(0,0);g.arc(0,0,105,i*.6283,(i+1)*.6283);g.fill()}g.restore();g.strokeStyle='#fff';g.lineWidth=5;for(let i=0;i<8;i++){const x=(i*97+t*160)%700-30,y=(i*151+t*260)%540-30;g.beginPath();g.moveTo(x,y);g.lineTo(x-9,y-28);g.stroke()}};
+/* ある時刻の1枚を 256x224 に置く。1ドットは少し横長（8:7） */
+const seekTo=t=>new Promise((ok,no)=>{t=Math.min(Math.max(0,t),Math.max(0,dur-.001));if(Math.abs(v.currentTime-t)<1e-4&&v.readyState>=2)return ok();const e=()=>{clearTimeout(z);v.removeEventListener('seeked',e);ok()},z=setTimeout(()=>{v.removeEventListener('seeked',e);no(Error('動画の '+t.toFixed(1)+' 秒が読めません'))},15000);v.addEventListener('seeked',e);v.currentTime=t});
+const dc=new OffscreenCanvas(640,490),dg=dc.getContext('2d');
+async function grab(t){let im=v;if(src==='demo'){demo(dg,t);im=dc}else await seekTo(t);const f=$('fit').value,ar=vw/vh/PAR,box=W/H;let w=W,h=H;if(f!=='stretch'&&(f==='pad')===(ar>box))h=W/ar;else if(f!=='stretch')w=H*ar;wg.fillStyle='#000';wg.fillRect(0,0,W,H);
+ /* 大きい絵は半分ずつ縮める（細い線が消えにくい） */
+ let s=im,sw=vw,sh=vh;while(sw>w*2&&sh>h*2){const c=new OffscreenCanvas(sw>>1,sh>>1),g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(s,0,0,sw>>1,sh>>1);s=c;sw>>=1;sh>>=1}wg.drawImage(s,(W-w)/2,(H-h)/2,w,h);const d=wg.getImageData(0,0,W,H),g=new Uint8Array(W*H);for(let i=0;i<g.length;i++)g[i]=d.data[i*4]*.299+d.data[i*4+1]*.587+d.data[i*4+2]*.114;return{g,d}}
+const opt=()=>({mode:$('mode').value,thr:+$('thr').value,hys:+$('hys').value,neg:$('neg').checked});
+const palAt=t=>{let p=[dk,lt];for(const q of pals)if(q.t<=t+1e-6)p=[q.d,q.l];return p};
+let pend=0,cur=null;async function show(re){if(!src||busy)return;const my=++pend;const t=+$('seek').value/1000*dur;if(re||!cur){const c=await grab(t).catch(()=>null);if(!c||my!==pend)return;cur=c;$('src').getContext('2d').putImageData(c.d,0,0)}
+ const b=new BW.Bin(opt()).run(cur.g),C=new Int32Array(BW.NC*2);BW.cells(b,C,0,+$('spk').value);const q=BW.pixels(C,0),[a,z]=pals.length?palAt(t):[dk,lt],A=rgb(a),Z=rgb(z),im=new ImageData(W,H);for(let i=0;i<q.length;i++){const c=q[i]?Z:A;im.data.set([c[0],c[1],c[2],255],i*4)}$('dst').getContext('2d').putImageData(im,0,0)}
+/* 1 動画 */
+function ready(n){name=n.replace(/\.[^.]*$/,'')||'movie';cur=null;pals=[];pl();$('t0').value=0;$('tn').value=dur.toFixed(1);$('seek').value=0;$('vn').textContent=`${n}　${vw}×${vh}　${dur.toFixed(1)}秒`;$('mk').disabled=false;$('msg').textContent='';show(true)}
+let net=null,old='';function load(f){if(!f||busy)return;halt();src=null;$('mk').disabled=true;if(old)URL.revokeObjectURL(old);v.src=old=URL.createObjectURL(f);$('vn').textContent='読んでいます…';v.onloadeddata=()=>{dur=v.duration;vw=v.videoWidth;vh=v.videoHeight;if(!isFinite(dur)||!vw){$('vn').textContent='長さの分からない動画は使えません';return}src='file';ready(f.name)};v.onerror=()=>{src=null;$('mk').disabled=true;$('vn').textContent='このブラウザでは読めない形式です。mp4（H.264）か webm にしてください'}}
+/* URL：いちど全部読みこんでから、選んだファイルと同じに扱う（1コマずつ取りにいくと、遅くて途切れる） */
+function halt(){if(net)net.abort();net=null;$('yt').hidden=true}
+const YT=/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i,MB=n=>(n/1048576).toFixed(1)+'MB';
+async function fromUrl(s){s=s.trim();if(!s||busy)return;halt();const say=x=>{$('vn').textContent=x};let u;try{u=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s)?s:'https://'+s)}catch{say('URL の形になっていません');return}
+ if(!/^https?:$/.test(u.protocol)){say('http か https の URL だけ使えます');return}if(YT.test(u.hostname)){if(!src)say('');$('yt').hidden=false;return}
+ const my=net=new AbortController();src=null;v.onloadeddata=v.onerror=null;$('mk').disabled=true;try{say('読みこんでいます…');const q=await fetch(u,{signal:my.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!q.ok)throw Error(`読めませんでした（相手の返事：${q.status}）`);const ty=q.headers.get('content-type')||'';if(/^(text\/|application\/(json|xhtml))/i.test(ty)){my.abort();throw Error('動画ではなく、ページの URL のようです。動画ファイルに直接つながる URL を入れてください')}
+  const all=+q.headers.get('content-length')||0,rd=q.body.getReader(),b=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;b.push(value);n+=value.length;if(net===my)say(`読みこんでいます　${MB(n)}${all>=n?' / '+MB(all):''}`)}
+  if(net!==my)return;let nm=u.pathname.split('/').pop()||'movie';try{nm=decodeURIComponent(nm)}catch{}load(new File(b,nm,{type:ty.split(';')[0]}))
+ }catch(e){if(net!==my)return;net=null;say(e instanceof TypeError?'読めませんでした。URL がちがうか、置き場所が、ほかのページからの読みこみを許していません。動画を保存して「動画を選ぶ」から開けば使えます':e.message)}}
+$('uf').onsubmit=e=>{e.preventDefault();fromUrl($('ut').value)};
+$('vf').onchange=e=>load(e.target.files[0]);const dr=$('drop');dr.ondragover=e=>{e.preventDefault();dr.classList.add('on')};dr.ondragleave=()=>dr.classList.remove('on');dr.ondrop=e=>{e.preventDefault();dr.classList.remove('on');load(e.dataTransfer.files[0])};$('demo').onclick=()=>{if(busy)return;halt();v.onloadeddata=v.onerror=null;src='demo';dur=8;vw=640;vh=490;ready('見本')};
+/* 2 */
+for(const i of['thr','hys','spk']){const o=$(i).parentNode.querySelector('output');const f=()=>{o.textContent=$(i).value};f();$(i).addEventListener('input',()=>{f();show()})}$('neg').onchange=()=>show();const mo=()=>{$('tl').style.display=$('mode').value==='auto'?'none':'';show()};$('mode').onchange=mo;mo();$('fit').onchange=()=>show(true);$('seek').oninput=()=>show(true);
+/* 3 色 */
+const PRE=[['白黒',0x0f,0x30],['あたたかい紙',0x07,0x37],['夜の青',0x02,0x31],['緑の液晶',0x0a,0x2a],['夕焼け',0x06,0x27],['むらさき',0x04,0x35],['青写真',0x01,0x30],['赤い影',0x0f,0x16]];for(const[n,a,b]of PRE){const e=document.createElement('button');e.innerHTML=`<i style="background:${HEX(a)}"></i><i style="background:${HEX(b)}"></i>`;e.append(n);e.onclick=()=>{dk=a;lt=b;col()};$('pre').append(e)}
+const sw=[];for(let r=0;r<4;r++)for(let c=0;c<14;c++){const i=c===13?(r===0?0x0f:-1):r*16+c;const e=document.createElement('button');if(i<0||i===0x0d||i===0x20&&0){e.style.visibility='hidden'}else{e.style.background=HEX(i);e.title='$'+i.toString(16).padStart(2,'0');e.setAttribute('aria-label','色 '+e.title);e.onclick=()=>{if(slot==='d')dk=i;else lt=i;col()}}sw.push([i,e]);$('sw').append(e)}
+function col(){$('sd').firstChild.style.background=HEX(dk);$('sl').firstChild.style.background=HEX(lt);$('sd').classList.toggle('on',slot==='d');$('sl').classList.toggle('on',slot==='l');for(const[i,e]of sw){e.classList.toggle('dk',i===dk);e.classList.toggle('lt',i===lt)}$('warn').textContent=Math.abs(lum(dk)-lum(lt))<60?'2色の明るさが近く、見分けにくいです':'';show()}
+$('sd').onclick=()=>{slot='d';col()};$('sl').onclick=()=>{slot='l';col()};$('swap').onclick=()=>{[dk,lt]=[lt,dk];col()};
+function pl(){$('pl').innerHTML='';pals.sort((a,b)=>a.t-b.t);for(const p of pals){const e=document.createElement('li');e.textContent=`${p.t.toFixed(1)}秒から　$${p.d.toString(16).padStart(2,'0')} と $${p.l.toString(16).padStart(2,'0')}　`;const x=document.createElement('button');x.textContent='消す';x.onclick=()=>{pals.splice(pals.indexOf(p),1);pl();show()};e.append(x);$('pl').append(e)}}
+$('addp').onclick=()=>{if(!src)return;const t=+$('seek').value/1000*dur;pals=pals.filter(p=>Math.abs(p.t-t)>.05);pals.push({t,d:dk,l:lt});pl();show()};
+/* 4 曲 */
+$('mf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{midi=BWMIDI.parse(new Uint8Array(await f.arrayBuffer()));const p=BWMIDI.arrange(BWMIDI.parse(new Uint8Array(await f.arrayBuffer()))).parts;$('mn').textContent=`${f.name}　旋律：${p.lead||'なし'}　2本め：${p.second||'なし'}　低音：${p.bass||'なし'}　和音：${p.chords.length}　太鼓：${p.drums}音`;midi=new Uint8Array(await f.arrayBuffer());$('mx').hidden=false}catch(x){midi=null;$('mn').textContent='読めません：'+x.message}};$('mx').onclick=()=>{midi=null;$('mf').value='';$('mx').hidden=true;$('mn').textContent='なし'};
+/* 5 作る。重い計算は別の糸で */
+const CS=$('core').textContent,url=s=>URL.createObjectURL(new Blob([s],{type:'text/javascript'})),DU=url(CS+';onmessage=e=>{const{c,n,m}=e.data,r=BW.dict(c,n,null,m);postMessage(r,[r.dh.buffer,r.dl.buffer,r.uh.buffer,r.ul.buffer,r.cell.buffer,r.as.buffer])}'),MU=url(CS+`;let id=0;const w={};onmessage=async e=>{const d=e.data;if(d.re!==undefined){w[d.re](d.r);return}try{const r=await BW.make(d.C,d.nf,d.P,{...d.o,say:(k,x)=>postMessage({say:k,x}),job:(c,n,m)=>new Promise(ok=>{const i=id++;w[i]=ok;postMessage({job:i,c,n,m})})});postMessage({rom:r.rom,stat:r.stat})}catch(x){postMessage({err:x.message})}}`);
+const make=(C,nf,o)=>new Promise((ok,no)=>{const M=new Worker(MU),Q=[];const end=()=>{M.terminate();Q.forEach(q=>q.terminate());clearInterval(z)},z=setInterval(()=>{if(stop){end();no(Error('やめました'))}},200);M.onerror=e=>{end();no(Error(e.message))};M.onmessage=e=>{const d=e.data;if(d.job!==undefined){const q=new Worker(DU);Q.push(q);q.onmessage=r=>{M.postMessage({re:d.job,r:r.data});q.terminate()};q.onerror=x=>{end();no(Error(x.message))};q.postMessage({c:d.c,n:d.n,m:d.m})}else if(d.say)$('msg').textContent=d.say==='dict'?'絵柄を数えて、辞書を作っています…':'容量に合わせています…';else{end();d.err?no(Error(d.err)):ok(d)}};M.postMessage({C,nf,P,o},[C.buffer])});
+$('cx').onclick=()=>{stop=true};
+$('mk').onclick=async()=>{if(busy||!src)return;busy=true;stop=false;$('mk').disabled=true;$('cx').hidden=false;$('pg').hidden=false;if(emu){emu.stop();emu=null}$('res').hidden=true;try{const k=+$('k').value,fps=BW.FPS/k,t0=Math.max(0,+$('t0').value||0),len=Math.min(+$('tn').value||dur,dur-t0),nf=Math.max(1,Math.floor(len*fps+1e-6)),C=new Int32Array(nf*BW.NC*2),b=new BW.Bin(opt()),spk=+$('spk').value;if(!(len>0))throw Error('はじめの秒が、動画の長さをこえています');
+ for(let f=0;f<nf;f++){if(stop)throw Error('やめました');const c=await grab(t0+(f+.5)/fps);BW.cells(b.run(c.g),C,f*BW.NC*2,spk);if(f%8===0){$('pg').value=f/nf*.7;$('msg').textContent=`動画を読んでいます　${f} / ${nf} コマ`;if(src==='demo')await new Promise(r=>setTimeout(r))}}
+ $('pg').removeAttribute('value');const au=midi?BWMIDI.arrange(BWMIDI.parse(midi),{ticks:nf*k}):null,at=palAt(t0),pf=pals.filter(p=>p.t>t0&&p.t<t0+len).map(p=>({f:Math.round((p.t-t0)*fps),d:p.d,l:p.l})),r=await make(C,nf,{k,pal:at,pals:pf,audio:au&&au.ticks}),s=r.stat;
+ $('res').hidden=false;$('dl').href=URL.createObjectURL(new Blob([r.rom],{type:'application/octet-stream'}));$('dl').download=name+'.nes';$('info').innerHTML='';for(const x of[`${nf}コマ、${(nf/fps).toFixed(1)}秒、ROM ${(r.rom.length/1024).toFixed(0)}KB`,`絵柄 ${s.uniq.toLocaleString()}種 → 埋めこんだのは ${s.dict.reduce((a,b)=>a+b,0).toLocaleString()}種`,`元の白黒の絵とちがうドット ${s.badPct.toFixed(2)}%${s.badPct>3?'（粗く見えるときは、コマ数を下げるか、小さな点を消すと良くなります）':''}`]){const e=document.createElement('div');e.textContent=x;$('info').append(e)}
+ emu=new BWPlayer($('emu'),r.rom);emu.vol=$('vol').value/100;window.__bw=emu;window.__rom=r.rom;$('pp').textContent='▶ 再生';for(let i=0;i<12;i++)emu.nes.frame();emu.draw();$('msg').textContent='できました'}catch(e){$('msg').textContent=e.message}busy=false;$('mk').disabled=false;$('cx').hidden=true;$('pg').hidden=true;$('pg').value=0;show(true)};
+$('pp').onclick=()=>{if(!emu)return;if(emu.on){emu.pause();$('pp').textContent='▶ 再生'}else{emu.play();$('pp').textContent='止める'}};$('pr').onclick=()=>{if(emu){emu.restart();$('pp').textContent='止める'}};$('vol').oninput=e=>{if(emu)emu.vol=e.target.value/100};col();document.body.classList.add('ready')})();
+</script></body></html>
