@@ -1,9 +1,9 @@
 /* ROM をページの中で動かす。const p=new BWPlayer(canvas,romBytes); p.play(); p.pause(); p.vol=0〜1 */
 class BWPlayer{
- constructor(cv,rom){this.cv=cv;cv.width=256;cv.height=240;this.g=cv.getContext('2d');this.im=this.g.createImageData(256,240);this.px=new Uint32Array(this.im.data.buffer);this.rom=rom;this.v=.7;this.on=false;this.last=0;this.acc=0;this.next=0;this.make();this.tick=this.tick.bind(this);requestAnimationFrame(t=>{this.last=t;this.tick(t)})}
+ constructor(cv,rom,boost=1){this.boost=boost;this.cv=cv;cv.width=256;cv.height=240;this.g=cv.getContext('2d');this.im=this.g.createImageData(256,240);this.px=new Uint32Array(this.im.data.buffer);this.rom=rom;this.v=.7;this.on=false;this.last=0;this.acc=0;this.next=0;this.make();this.tick=this.tick.bind(this);requestAnimationFrame(t=>{this.last=t;this.tick(t)})}
  make(){this.nes=new NES(this.rom,{sampleRate:this.ac?this.ac.sampleRate:48000,strict:false,seed:1});this.nes.power();this.n=0}
- set vol(v){this.v=v;if(this.gain)this.gain.gain.value=v}
- play(){if(!this.ac){const A=window.AudioContext||window.webkitAudioContext;if(A){this.ac=new A();this.gain=this.ac.createGain();this.gain.gain.value=this.v;this.gain.connect(this.ac.destination);if(this.n<2)this.make()}}if(this.ac)this.ac.resume();this.on=true}
+ set vol(v){this.v=v;if(this.gain)this.gain.gain.value=v*this.boost}
+ play(){if(!this.ac){const A=window.AudioContext||window.webkitAudioContext;if(A){try{this.ac=new A({sampleRate:48000})}catch{this.ac=new A()}try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}this.gain=this.ac.createGain();this.gain.gain.value=this.v*this.boost;this.gain.connect(this.ac.destination);if(this.n<2)this.make()}}if(this.ac)this.ac.resume();this.on=true}
  pause(){this.on=false;if(this.ac)this.ac.suspend()}
  restart(){this.make();this.next=0;this.play()}
  stop(){this.on=false;this.dead=true;if(this.ac)this.ac.close()}

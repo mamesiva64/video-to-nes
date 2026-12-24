@@ -104,23 +104,23 @@ const FIX=4;
 function pack(P,E,R,o){/* P 再生プログラム、E 並べ方、o：pal [暗,明]、inv、k、audio */
  const v=[new Uint8Array(8192)];let n=0;const last=E.recs.length-1,pals=(o.pals||[]).slice().sort((a,b)=>a.f-b.f);let lastHdr=null;
  E.recs.forEach((r,f)=>{const p=pals.filter(x=>x.f===f).pop();let rec=r;if(p){const at=rec[0]&4?2:1;rec=[...r.slice(0,at),p.d,p.l,...r.slice(at)];rec[0]|=8}else rec=r.slice();if(o.inv&&o.inv[f])rec[0]|=1;if(f===last)rec[0]|=128;if(n+rec.length>8192){v[v.length-1][lastHdr]|=2;v.push(new Uint8Array(8192));n=0}lastHdr=n;v[v.length-1].set(rec,n);n+=rec.length});
- const A=[];if(o.audio&&o.audio.length){let b=new Uint8Array(8192),m=0;for(const t of o.audio){if(m+t.length>8191){b[m]=0xff;A.push(b);b=new Uint8Array(8192);m=0}b.set(t,m);m+=t.length}b[m]=0xfe;A.push(b)}
+ const A=[];if(o.pcm)A.push(...o.pcm.banks);else if(o.audio&&o.audio.length){let b=new Uint8Array(8192),m=0;for(const t of o.audio){if(m+t.length>8191){b[m]=0xff;A.push(b);b=new Uint8Array(8192);m=0}b.set(t,m);m+=t.length}b[m]=0xfe;A.push(b)}
  const need=v.length+A.length+FIX;let np=16;while(np<need)np*=2;if(np>128)return{over:need};
  const prg=new Uint8Array(np*8192).fill(255),un=s=>Uint8Array.from(typeof Buffer!=='undefined'?Buffer.from(s,'base64'):atob(s),c=>typeof c==='string'?c.charCodeAt(0):c);
  v.forEach((b,i)=>prg.set(b,i*8192));A.forEach((b,i)=>prg.set(b,(v.length+i)*8192));for(const b in P.banks)prg.set(un(P.banks[b]),(b-128+np)*8192);
- const at=s=>(np-1)*8192+P.sym[s]-0xe000,pal=o.pal||[0x0f,0x30];prg[at('cfg_dark')]=pal[0];prg[at('cfg_light')]=pal[1];prg[at('cfg_k')]=o.k||4;prg[at('cfg_abk')]=v.length;prg[at('cfg_aud')]=A.length?1:0;if(o.line)prg[at('cfg_line')]=o.line;
+ const at=s=>(np-1)*8192+P.sym[s]-0xe000,pal=o.pal||[0x0f,0x30];prg[at('cfg_dark')]=pal[0];prg[at('cfg_light')]=pal[1];prg[at('cfg_k')]=o.k||4;prg[at('cfg_abk')]=v.length;prg[at('cfg_aud')]=o.pcm?2:A.length?1:0;if(o.pcm){prg[at('cfg_pcc')]=o.pcm.count;prg[at('cfg_prt')]=0x80|o.pcm.rate;prg[at('cfg_plv')]=o.pcm.d0}if(o.line)prg[at('cfg_line')]=o.line;
  let d=0;P.drums.forEach(([nm,lev,b64],i)=>{const b=un(b64);d=Math.ceil(d/64)*64;prg.set(b,(np-2)*8192+d);prg[at('cfg_dadr')+i]=d/64;prg[at('cfg_dlen')+i]=(b.length-1)/16;prg[at('cfg_drate')+i]=15;prg[at('cfg_dlev')+i]=lev;d+=b.length});
  let nr=1;while(nr<R.length)nr*=2;const chr=new Uint8Array(nr*262144);R.forEach((D,r)=>{const put=(id,h,l)=>{const p=r*262144+(id&16383)*16+(id>>14)*8;for(let y=0;y<4;y++){chr[p+y]=h>>>24-y*8;chr[p+4+y]=l>>>24-y*8}};put(1,-1,-1);put(16385,-1,-1);for(let id=2;id<D.used;id++){const g=D.tiles[id];if(g!==undefined&&(id&16383)>1)put(id,D.dh[g],D.dl[g])}});
  const h=new Uint8Array(16);h.set([0x4e,0x45,0x53,0x1a,np/2,chr.length/8192,0x50,0x08,0,0,7,0,0,0,0,0]);const rom=new Uint8Array(16+prg.length+chr.length);rom.set(h);rom.set(prg,16);rom.set(chr,16+prg.length);return{rom,vb:v.length,ab:A.length,np,nr}}
 
-/* 全部。o：k 映像1コマの垂直帰線の数、pal pals audio、N 1領域の絵柄の数、regions、job(名前,引数)→約束（別の糸で計算するとき） */
+/* 全部。o：k 映像1コマの垂直帰線の数、pal pals audio（音符の記録）か pcm（録音。pcm.js）、N 1領域の絵柄の数、regions、job(名前,引数)→約束（別の糸で計算するとき） */
 async function make(C,nf,P,o={}){const say=o.say||(()=>{}),N=Math.min(o.N||PERREG,PERREG)-RES,inv=o.flip===false?new Uint8Array(nf):flips(C,nf);
  const S=new Count(1<<18);for(let i=0;i<nf*NC*2;i+=2)S.add(C[i],C[i+1]);const uniq=S.n;let k=o.regions||Math.min(4,Math.max(1,Math.ceil(uniq/(N*1.02))));if(k===3&&!o.regions)k=4;const cut=split(C,nf,k);say('dict',0);
  const job=o.job||((c,n,m)=>dict(c,n,null,m)),t0=Date.now(),mk=G=>Promise.all(cut.map(async([a,b])=>{let m=null;if(G){m=new Uint8Array((b-a)*NC);for(let i=0,k=a*NC;i<m.length;i++,k++)m[i]=i<NC||G[k]!==G[k-NC]?1:0}return{a,b,...await job(C.slice(a*NC*2,b*NC*2),N,m)}}));
- let R=await mk();const t1=Date.now(),spare=8192*(128-FIX)-(o.audio?o.audio.reduce((a,t)=>a+t.length,0)*1.002+8192:0),lim=Math.min(o.maxPrg||1e9,spare)*.982;
+ let R=await mk();const t1=Date.now(),spare=8192*(128-FIX)-(o.pcm?o.pcm.banks.length*8192:o.audio?o.audio.reduce((a,t)=>a+t.length,0)*1.002+8192:0),lim=Math.min(o.maxPrg||1e9,spare)*.982;
  const fit=(lo,hi)=>{let E=encode(R,nf,lo);if(E.bytes<=lim)return[lo,E];while(hi<900&&(E=encode(R,nf,hi)).bytes>lim){lo=hi;hi*=2}while(hi-lo>Math.max(1,lo*.04)){const m=(lo+hi)/2,z=encode(R,nf,m);if(z.bytes>lim)lo=m;else{hi=m;E=z}}return[hi,E]};
  let[s,E]=fit(o.slack||0,16);say('fit',.6);if(R.some(D=>D.U>N)){R=await mk(E.G);[s,E]=fit(o.slack||0,Math.max(4,s))}
  let r;for(;;){E=encode(R,nf,s,true);r=pack(P,E,R,{...o,inv});if(r.rom||s>=600)break;s+=1+(s>>4)}
- if(!r.rom)throw Error('長すぎて入りません（'+r.over+' バンク要る。128 まで）。コマ数を下げるか、短くしてください');say('done',1);
+ if(!r.rom)throw Object.assign(Error('長すぎて入りません（'+r.over+' バンク要る。128 まで）。コマ数を下げるか、短くしてください'),{en:'Too long to fit ('+r.over+' banks needed, 128 available). Lower the frame rate or shorten the clip.'});say('done',1);
  return{rom:r.rom,inv,stat:{frames:nf,uniq,regions:R.length,dict:R.map(D=>D.used),slack:+s.toFixed(1),badPct:E.bad/(nf*W*H)*100,vis:E.vis/(nf*W*H)*100,video:E.bytes,chg:E.chg/nf,prgKB:r.np*8,chrKB:r.nr*256,vbanks:r.vb,abanks:r.ab,tDict:t1-t0,tAll:Date.now()-t0},view:f=>{const o=new Int32Array(NC*2),D=R.find(D=>f>=D.a&&f<D.b);for(let i=0;i<NC;i++){const id=E.ids[f*NC+i],g=id<2?id:D.tiles[id];o[i*2]=D.dh[g];o[i*2+1]=D.dl[g]}return pixels(o,0)}}}
 return{W,H,NC,FPS,Bin,cells,pixels,dict,encode,split,flips,pack,make,pc,Count,Near}});

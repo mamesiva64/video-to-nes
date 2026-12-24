@@ -7,6 +7,8 @@
 ;   入れかえる直前のコマの 172 行めで割りこみ、拡張 RAM を書く。光線が通りすぎた行だけを追いかけるので、画面は乱れない
 ; 映像のデータ（$A000 の窓）： 頭1バイト（1 明暗を逆に 2 次は次のバンク 4 絵柄の領域 8 色 16 表 128 終わり）のあと、224 マスずつ4つ
 ;   00nnnnnn 変えない  010nnnnn 暗  011nnnnn 明  100nnnnn 新しい番号を順に  101nnnnn 番号を並べる（1〜2バイト）  110nnnnn 続き番号  $E0 区切り  $E1 新しい番号の頭
+; 録音の音（cfg_aud=2）： 4081 バイトずつの DPCM を $C000 の窓に置き、鳴り終わる割りこみ（残り 864 サイクル）で次へつなぐ。
+;   間に合わせるため、垂直帰線と拡張 RAM の写しの途中でも、割りこみを受ける
 ; 音のデータ（$8000 の窓）： 1コマ1つ。$80〜$FD は休み、$FE 終わり、$FF 次のバンク、それ以外は変わった声のしるし
 BK_FIX = 127
 BK_DPCM = 126
@@ -47,6 +49,10 @@ at:   .res 1
 fin:  .res 1
 pad:  .res 1
 at2:  .res 1
+pcb:  .res 1                 ; 録音：いまのバンク
+pca:  .res 1                 ; 録音：窓の中の場所（$00 か $40）
+pcc:  .res 1                 ; 録音：残りの数
+pcs:  .res 1                 ; 録音：0 使わない 1 映像を待つ 2 鳴っている
 .segend
 .ram
 slips: .res 2                ; 間に合わなかったコマの数（検査用）
@@ -64,12 +70,15 @@ cfg_dark:  .byte $0f
 cfg_light: .byte $30
 cfg_k:     .byte 4
 cfg_abk:   .byte 0            ; 音の最初のバンク
-cfg_aud:   .byte 0            ; 音があるか
+cfg_aud:   .byte 0            ; 音。0 なし 1 音符 2 録音
 cfg_line:  .byte 172
 cfg_dadr:  .res 8
 cfg_dlen:  .res 8
 cfg_drate: .res 8
 cfg_dlev:  .res 8
+cfg_pcc:   .byte 0            ; 録音の数
+cfg_prt:   .byte $8f          ; 録音の速さ（$80 は割りこみ）
+cfg_plv:   .byte 50           ; はじめの高さ
 
 reset:
  sei : cld : ldx #$40 : stx $4017 : ldx #$ff : txs : inx : stx $2000 : stx $2001 : stx $4010 : stx $4015
@@ -96,7 +105,8 @@ restart:
  lda cfg_dark : sta cd : lda cfg_light : sta cl
  lda #0 : sta sp : sta vbk : sta inv : sta ninv : sta nreg : sta qc : sta tk : sta exd : sta dq : sta fin : sta await_ : sta shown : sta shown+1 : sta np+1 : sta ad
  lda #$a0 : sta sp+1 : lda #$80 : sta ad+1 : sta $5115 : lda #2 : sta np : lda #1 : sta want : sta ncol
- lda cfg_abk : sta abk : lda cfg_aud : sta aon : jsr aoff
+ lda cfg_abk : sta abk : jsr aoff : lda #0 : sta pcs : lda cfg_aud : sta aon
+ cmp #2 : if eq : jsr pcmset : end
  bit $2002
  loop : bit $2002 : until mi
  jsr setcol
@@ -215,6 +225,7 @@ setcol:                       ; 組0 面0、組1 面1、組2 端
 ; ==== 垂直帰線 ====
 nmi:
  pha : txa : pha : tya : pha
+ cli                          ; 録音の割りこみは、ここでも受ける
  inc tk
  lda qc : cmp #3 : bcs n_last
  cmp dq : bcs n_aud           ; まだほどけていない
@@ -239,6 +250,7 @@ n_scr:
  lda #0 : sta $2006 : sta $2006 : sta $2005 : sta $2005 : lda page : ora #$80 : sta $2000
 n_aud:
  lda aon : if ne : jsr audio : end
+ lda pcs : cmp #1 : if eq : lda shown : if ne : inc pcs : lda #$1f : sta $4015 : end : end
  pla : tay : pla : tax : pla
  rti
 ntah: .byte 0,1,1,2
@@ -246,7 +258,12 @@ ntal: .byte $20,$00,$e0,$c0
 
 ; ==== 172 行め：拡張 RAM ====
 irq:
- pha : lda $5204
+ pha : bit $4015 : bpl @scan
+ lda pcs : cmp #2 : bne @off : dec pcc : beq @off     ; 次の録音へ
+ lda pca : eor #$40 : sta pca : sta $4012 : if eq : inc pcb : lda pcb : sta $5116 : end
+ lda #$1f : sta $4015 : pla : rti
+@off: lda #$0f : sta $4010 : sta $4015 : pla : rti
+@scan: lda $5204 : cli
  lda exd : bne @x : lda qc : cmp #3 : bne @x : lda dq : cmp #4 : bne @x
  lda tk : clc : adc #1 : cmp cfg_k : bcc @x
  lda #BK_EX|$80 : sta $5114 : jsr excp+0
@@ -254,6 +271,14 @@ irq:
 @x: pla : rti
 
 ; ==== 音 ====
+pcmset:                       ; 録音の用意。高さは少しずつ動かして、ぷつっと言わせない
+ lda #0 : sta aon : sta pca : sta $4012 : lda #$ff : sta $4013 : lda cfg_pcc : sta pcc : lda cfg_abk : ora #$80 : sta pcb : sta $5116
+ ldy #$40
+ loop : sty $4011 : ldx #60
+  loop : dex : until eq
+  dey : cpy cfg_plv
+ until cc
+ lda cfg_prt : sta $4010 : lda #1 : sta pcs : rts
 aoff:
  lda #$30 : sta $4000 : sta $4004 : sta $400c : sta $5000 : sta $5004 : lda #$80 : sta $4008 : lda #8 : sta $4001 : sta $4005
  lda #0 : sta $5010 : sta $4002 : sta $4006 : sta $400a : sta $400e : sta $5002 : sta $5006

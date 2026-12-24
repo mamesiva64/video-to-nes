@@ -4,7 +4,7 @@
 (function(root,f){if(typeof module==='object'&&module.exports)module.exports=f();else root.BWMIDI=f()})(typeof self!=='undefined'?self:this,function(){
 const FPS=60.0988,CPU=1789773;
 function parse(u8){let p=0;const r8=()=>u8[p++],r16=()=>r8()<<8|r8(),r32=()=>r16()*65536+r16(),vl=()=>{let v=0,b;do{b=r8();v=v<<7|b&127}while(b&128);return v},tag=()=>String.fromCharCode(r8(),r8(),r8(),r8());
- if(tag()!=='MThd')throw Error('MIDI ファイルではありません');const hl=r32();r16();const nt=r16(),div=r16();p=8+hl;if(div&0x8000)throw Error('SMPTE 時間の MIDI には対応していません');const tempo=[],ev=[];
+ if(tag()!=='MThd')throw Object.assign(Error('MIDI ファイルではありません'),{en:'not a MIDI file'});const hl=r32();r16();const nt=r16(),div=r16();p=8+hl;if(div&0x8000)throw Object.assign(Error('SMPTE 時間の MIDI には対応していません'),{en:'SMPTE-timed MIDI is not supported'});const tempo=[],ev=[];
  for(let t=0;t<nt&&p<u8.length;t++){const id=tag(),len=r32(),end=p+len;if(id!=='MTrk'){p=end;continue}let at=0,st=0,name='';const prog=new Uint8Array(16),on={};
   while(p<end){at+=vl();let s=u8[p];if(s&128)p++;else s=st;if(s===0xff){const ty=r8(),n=vl();if(ty===0x51)tempo.push([at,u8[p]<<16|u8[p+1]<<8|u8[p+2]]);if(ty===3)name=new TextDecoder().decode(u8.subarray(p,p+n));p+=n;continue}if(s===0xf0||s===0xf7){p+=vl();continue}st=s;const k=s>>4,c=s&15;if(k===12){prog[c]=r8();continue}if(k===13){r8();continue}const a=r8(),b=r8(),key=c*128+a;if(k===9&&b){(on[key]=on[key]||[]).push({t:at,n:a,v:b,c,p:prog[c],trk:t,name})}else if(k===8||k===9){const o=on[key]&&on[key].shift();if(o){o.e=at;ev.push(o)}}}
   for(const L of Object.values(on))for(const o of L){o.e=at;ev.push(o)}p=end}
