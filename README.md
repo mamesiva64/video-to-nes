@@ -1,67 +1,53 @@
-# 動画をファミコンの ROM にする
+# Turn a video into an NES ROM
 
-[English](README.en.md)
+[日本語](README.jp.md)
 
-**ブラウザで使う → https://mamesiva64.github.io/nes-pages/**
+**Use it in your browser → https://mamesiva64.github.io/nes-pages/**
 
-動画（カラーでもよい）を2色の動く絵にして、ファミコン用の ROM（`.nes`、マッパーは MMC5）を作る。計算は全部ブラウザの中で行い、動画はどこにも送らない。AI は使わず、同じ動画と設定からは、いつも同じ ROM ができる。
+Makes a two-colour animation from any video (colour is fine) and packs it into an NES / Famicom ROM (`.nes`, MMC5 mapper). Everything runs inside the browser; the video is never uploaded. No AI is involved: the same video and settings always give the same ROM.
 
-![変換のページ](docs/page.png)
+## How to use
 
-## 使い方
+1. Choose a video, or press "Try the sample" for "Yarn Night", an original 3-minute black-and-white film drawn on the fly in your browser. Some mp4 files contain formats the browser cannot read (H.264 works); the page tells you why when it cannot
+2. Choose how to split it into black and white (threshold, auto, dither, outlines)
+3. Pick two colours. They can change partway through
+4. Choose the sound: the video's own sound (as a 1-bit recording), a MIDI file, or none. The silence threshold mutes noise in quiet parts
+5. Make the ROM, play it on the page, and save it as `.nes`. "For Retro Freak (experimental)" avoids the MMC5's upper pattern banks (`$5130`); it has not been tested on a real unit
 
-1. 動画を選ぶ。mp4 は、中の映像の形式によっては読めない（H.264 なら読める。読めないときは、わけが画面に出る）
-2. 白黒の分け方を選ぶ（しきい値、自動、網点、輪郭線）
-3. 色を2つ選ぶ。途中で色を変えることもできる
-4. 音を選ぶ。動画の音をそのまま（1ビットの録音にする）、MIDI の曲、なし
-5. ROM を作る。その場で再生して、`.nes` で保存できる
+It also works in phone browsers. Please use videos you made yourself or are allowed to use.
 
-スマホのブラウザでも使える。表示は日本語と英語（右上のボタン。`?lang=en` でも指定できる）。
+## Limits, and what has not been checked
 
-自分で作った動画か、使ってよい動画で作ること。
+- The video's own sound comes out a little muffled and grainy. It also takes space, so long videos lose picture quality (in a 3-minute test film, pixels that differ from the source went from 1.6% to 3.9%; at 90 seconds it was 0.2%)
+- The video's sound and MIDI cannot be combined
+- Two colours at a time, up to 15 frames per second
+- **Tested only on the emulator included here (`tools/nes.js`)**, not on a real console or in other emulators. The page was tried in desktop Chrome, and in WebKit (the engine behind iPhone Safari) and Chrome at phone screen sizes. It has not been tried on a real phone or in Firefox
+- An unmodified NES outside Japan does not output the MMC5's two extra sound channels (used by MIDI mode)
 
-## できないこと、確かめていないこと
+## How it works
 
-- 動画の音は、少しこもった、ざらっとした音になる。場所も取るので、長い動画では絵が粗くなる（自作の3分の動画で、元とちがうドットが 1.6% → 3.9%。1分半なら 0.2%）
-- 動画の音と MIDI は、同時には使えない
-- 色は一度に2色。灰色は網点で出す
-- **確かめたのは、中に入っている自作のエミュレーター（`tools/nes.js`）だけ。** 実機でも、ほかのエミュレーターでも動かしていない。ページは、パソコンの Chrome と、WebKit（iPhone の Safari と同じ系統）・Chrome をスマホの画面の大きさにした物で試した。スマホの実物、Firefox では試していない
-- 海外の NES 本体は、改造しないと MMC5 の追加の2声が鳴らない
+1. **Black and white**: a pixel whose brightness has barely changed keeps its previous colour for a short while, which stops flicker
+2. **Dictionary**: counts every 8x8 pattern in the film and stores the common ones. Rare ones are replaced by the stored pattern with the fewest differing pixels. 32,768 patterns per region (one in each bitplane of a tile), up to 4 regions
+3. **Layout**: unchanged cells are not rewritten. Small differences are allowed to build up to a limit, which rises automatically until the film fits in 1 MB
+4. **Playback**: one film frame every 4 vertical blanks. Tile numbers go to the hidden page 224 at a time; the MMC5's extended RAM (bank and palette per 8x8 cell) is rewritten just behind the beam before the flip
+5. **The video's sound**: turned into DPCM, a wave that moves up or down by 2 with each bit. Loudness is evened out, the output curve is compensated, and bits are chosen by looking ahead so the noise moves to less audible high frequencies. The stream is cut every 4,081 bytes and joined by the end-of-sample interrupt without gaps. Parts quieter than the threshold are parked at the bottom of the range, where the wave stops and the output is truly silent
+6. **MIDI**: bass to the triangle, melody to pulse 1, the second part (or an echo) to pulse 2, chords to the two MMC5 pulses, and channel 10 to noise and sampled drums
 
-## しくみ
+## Run it locally
 
-1. **白黒**：前のコマと同じ側に寄せて、ちらつきを止める
-2. **辞書**：全部のコマの 8x8 を数え、よく出る絵柄を絵柄の ROM に入れる。めったに出ない物は、ちがうドットが一番少ない絵柄に置きかえる。1領域 32,768 種（1枚の絵柄の2つの面に1種ずつ）、4領域まで
-3. **並べ方**：前のコマと同じマスは書かない。書きかえないで済ませたずれをためて、一定をこえたら直す。その一定を、1MB に入るまで自動で上げる
-4. **再生**：垂直帰線4回で映像1コマ（毎秒15）。番号は裏の画面に 224 マスずつ、8x8 ごとの色とバンク（拡張 RAM）は、入れかえの直前に、光線が通りすぎた行を追いかけて書く
-5. **動画の音**：DPCM（1ビットで上下に2ずつ動く波）にする。大きさをそろえ、出口の曲がりを打ち消し、先を見ながらビットを選んで、雑音を耳につきにくい高い所へ寄せる。4081 バイトごとに切り、鳴り終わる割りこみで次へつなぐ。つなぎ目に途切れはない
-6. **MIDI の曲**：低い声を三角波、旋律を矩形1、次の旋律（なければこだま）を矩形2、和音を MMC5 の矩形2本、チャンネル10をノイズと録音の太鼓へ振り分ける
-
-## 手もとで動かす
-
-`index.html` を開くだけで動く。コマンドでも作れる（node と ffmpeg が要る）。
+Open `index.html`. There is also a command (needs node and ffmpeg):
 
 ```sh
-node tools/bwmovie/cli.js 動画.mp4 -o 出力.nes --sound --mode auto --pal 02,31
-node tools/bwmovie/cli.js 動画.mp4 -o 出力.nes --midi 曲.mid
+node tools/bwmovie/cli.js video.mp4 -o out.nes --sound --mode auto --pal 02,31
 ```
 
-直したら、組み立てなおして検査する（python3 と node）。検査は、計算で作った映像を条件を変えて13通り ROM にし、エミュレーターの画面と1ドットずつ比べる。
+After changing something, rebuild and test (python3 and node):
 
 ```sh
 python3 tools/bwmovie/build.py index.html
 node tools/bwmovie/test.js
 ```
 
-| | |
-|---|---|
-| `index.html` | 変換のページ（`build.py` が1枚にまとめた物。直すのは `tools/bwmovie/page.html`） |
-| `tools/bwmovie/core.js` | 白黒化・辞書・並べ方・ROM |
-| `tools/bwmovie/pcm.js` `midi.js` | 動画の音 → DPCM、MIDI → 6つの声の記録 |
-| `tools/bwmovie/player.s` | ROM の中の再生プログラム（6502） |
-| `tools/bwmovie/cli.js` `check.js` `test.js` | コマンド、画面の照合、検査 |
-| `tools/asm.py` `tools/nes.js` | 6502 のアセンブラと、MMC5 に対応したエミュレーター |
+Source comments are in Japanese. MIT licence: free to use, change and share as long as the copyright notice stays. No warranty of any kind. A personal project, not affiliated with Nintendo; NES and Famicom are trademarks of Nintendo.
 
-ライセンスは MIT。任天堂とは関係のない、個人の作品。「ファミコン」は任天堂の商標。
-
-PIXELART LAB
+mamesiva64

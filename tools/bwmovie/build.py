@@ -12,7 +12,7 @@ def main():
     print('バンク', {k: len(v) for k, v in banks.items()}, {k: hex(sym[k]) for k in ('slips', 'shown', 'fin')})
     if (D / 'page.html').exists():
         t = (D / 'page.html').read_text(); js = lambda p: p.read_text().replace('</script', '<\\/script')
-        for k, v in (('/*NES*/', js(D.parent / 'nes.js')), ('/*CORE*/', js(D / 'core.js')), ('/*MIDI*/', js(D / 'midi.js')), ('/*PCM*/', js(D / 'pcm.js')), ('/*EMU*/', js(D / 'emu.js')), ('/*PLAYER*/null', (D / 'player.json').read_text())): assert k in t, k; t = t.replace(k, v, 1)
+        for k, v in (('/*NES*/', js(D.parent / 'nes.js')), ('/*CORE*/', js(D / 'core.js')), ('/*MIDI*/', js(D / 'midi.js')), ('/*PCM*/', js(D / 'pcm.js')), ('/*EMU*/', js(D / 'emu.js')), ('/*PLAYER*/null', (D / 'player.json').read_text()), ('/*SAMPLE*/null', (D / 'sample.json').read_text())): assert k in t, k; t = t.replace(k, v, 1)
         o = Path(sys.argv[1]) if len(sys.argv) > 1 and __name__ == '__main__' else D / 'bwmovie.html'; o.write_text(t); print(o.name, len(t) // 1024, 'KB')
 
 def play(rom, out, title, note, link=''):

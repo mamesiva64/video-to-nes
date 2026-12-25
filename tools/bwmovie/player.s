@@ -273,16 +273,17 @@ irq:
 ; ==== 音 ====
 pcmset:                       ; 録音の用意。高さは少しずつ動かして、ぷつっと言わせない
  lda #0 : sta aon : sta pca : sta $4012 : lda #$ff : sta $4013 : lda cfg_pcc : sta pcc : lda cfg_abk : ora #$80 : sta pcb : sta $5116
- ldy #$40
- loop : sty $4011 : ldx #60
+ ldy #$ff
+ loop : iny : sty $4011 : ldx #0
   loop : dex : until eq
-  dey : cpy cfg_plv
- until cc
+  cpy cfg_plv
+ until eq
  lda cfg_prt : sta $4010 : lda #1 : sta pcs : rts
 aoff:
  lda #$30 : sta $4000 : sta $4004 : sta $400c : sta $5000 : sta $5004 : lda #$80 : sta $4008 : lda #8 : sta $4001 : sta $4005
  lda #0 : sta $5010 : sta $4002 : sta $4006 : sta $400a : sta $400e : sta $5002 : sta $5006
- lda #$0f : sta $4015 : lda #3 : sta $5015 : lda #0 : sta $4003 : sta $4007 : sta $400b : sta $400f : sta $5003 : sta $5007 : lda #$40 : sta $4011 : rts
+ lda #$0f : sta $4015 : lda #3 : sta $5015 : lda #0 : sta $4003 : sta $4007 : sta $400b : sta $400f : sta $5003 : sta $5007
+ lda cfg_aud : cmp #1 : if eq : lda #$40 : sta $4011 : end : rts      ; 太鼓を使うときだけ、まん中へ（ぷつっと鳴るので）
 
 .macro PULSE bit,reg
  lsr am : bcc @x

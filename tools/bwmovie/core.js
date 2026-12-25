@@ -7,17 +7,20 @@
 const W=256,H=224,NC=896,FPS=60.0988,PERREG=32768,RES=4;
 const pc=v=>{v-=v>>>1&0x55555555;v=(v&0x33333333)+(v>>>2&0x33333333);return Math.imul(v+(v>>>4)&0x0f0f0f0f,0x01010101)>>>24};
 
-/* ---- 1 白黒にする ---- opt：mode thr|auto|dot|edge、thr 0〜255、hys ちらつき止めの幅、neg 逆にする、spk 小さな点を消す */
+/* ---- 1 白黒にする ---- opt：mode thr|auto|dot|edge、thr 0〜255、hys ちらつき止め（明るさの変わり方がこれより小さければ、前の色のまま。長くは引きとめない）、neg 逆にする、spk 小さな点を消す */
+const HOLD=5;/* 引きとめるコマ数。これがないと、境目に近い明るさの背景に残像が残る */
 const B4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 class Bin{
- constructor(o={}){this.o={mode:'thr',thr:128,hys:12,neg:false,spk:0,...o};this.prev=null;this.hist=null;this.t=128}
+ constructor(o={}){this.o={mode:'thr',thr:128,hys:12,neg:false,spk:0,...o};this.prev=null;this.hist=null;this.t=128;this.ref=new Int16Array(W*H);this.n=new Uint8Array(W*H)}
  otsu(g){const h=new Float64Array(256);for(let i=0;i<g.length;i+=3)h[g[i]]++;let n=0;for(let i=0;i<256;i++)n+=h[i];for(let i=0;i<256;i++)h[i]/=n;
   let cut=!this.hist;if(this.hist){let d=0;for(let i=0;i<256;i++)d+=Math.abs(h[i]-this.hist[i]);cut=d>.8}if(cut)this.hist=h;else for(let i=0;i<256;i++)this.hist[i]=this.hist[i]*.85+h[i]*.15;
   const q=this.hist;let mu=0;for(let i=0;i<256;i++)mu+=i*q[i];let w=0,m=0,b=-1,t0=0,t1=0;for(let i=0;i<255;i++){w+=q[i];m+=i*q[i];if(w<1e-6||w>1-1e-6)continue;const v=(mu*w-m)**2/(w*(1-w));if(v>b*1.0000001){b=v;t0=t1=i}else if(v>b*.9999999)t1=i}const t=b<0?128:(t0+t1)/2+1;return this.t=cut?t:this.t*.7+t*.3}
- run(g){/* g：灰色 Uint8 256x224 → 0/1 */const{mode,neg,spk}=this.o,hy=this.o.hys,o=new Uint8Array(W*H),p=this.prev;let t=mode==='auto'?this.otsu(g):this.o.thr;
-  if(mode==='edge'){for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,a=g[i-W-1],b=g[i-W],c=g[i-W+1],d=g[i-1],e=g[i+1],f=g[i+W-1],h=g[i+W],k=g[i+W+1],q=Math.abs(c+2*e+k-a-2*d-f)+Math.abs(f+2*h+k-a-2*b-c),T=(256-t)*1.6;o[i]=q>T+(p?p[i]?-hy:hy:0)?1:0}}
-  else if(mode==='dot')for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const T=t+(B4[(y&3)<<2|x&3]-7.5)*8;o[i]=g[i]>T+(p?p[i]?-hy:hy:0)?1:0}
-  else for(let i=0;i<g.length;i++)o[i]=g[i]>=t+(p?p[i]?-hy:hy:0)?1:0;
+ run(g){/* g：灰色 Uint8 256x224 → 0/1 */const{mode,neg,spk}=this.o,hy=this.o.hys,o=new Uint8Array(W*H),p=hy>0?this.prev:null,R=this.ref,N=this.n;let t=mode==='auto'?this.otsu(g):this.o.thr;
+  /* i のドットを、値 v と境目 T で決める。境目をまたいでも、またぐ前の値 R からの差が小さいうちは、少しの間だけ前の色を保つ */
+  const set=(i,v,T)=>{let b=v>=T?1:0;if(p&&b!==p[i]&&Math.abs(v-R[i])<=hy&&N[i]<HOLD){N[i]++;b=p[i]}else{R[i]=v;N[i]=0}o[i]=b};
+  if(mode==='edge'){for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,a=g[i-W-1],b=g[i-W],c=g[i-W+1],d=g[i-1],e=g[i+1],f=g[i+W-1],h=g[i+W],k=g[i+W+1],q=Math.abs(c+2*e+k-a-2*d-f)+Math.abs(f+2*h+k-a-2*b-c),T=(256-t)*1.6;set(i,q,T+.01)}}
+  else if(mode==='dot')for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){const T=t+(B4[(y&3)<<2|x&3]-7.5)*8;set(i,g[i],T+.01)}
+  else for(let i=0;i<g.length;i++)set(i,g[i],t);
   this.prev=o;let r=o;if(neg){r=new Uint8Array(o.length);for(let i=0;i<o.length;i++)r[i]=o[i]^1}return r}}
 /* 0/1 の絵 → 8x8 ごとの上32・下32ビット（左上が最上位） */
 const cells=(b,out,at,spk=0)=>{for(let r=0;r<28;r++)for(let c=0;c<32;c++){let h=0,l=0,i=(r*8)*W+c*8;for(let y=0;y<8;y++,i+=W){let v=0;for(let x=0;x<8;x++)v=v<<1|b[i+x];if(y<4)h=h<<8|v;else l=l<<8|v}if(spk){const n=pc(h)+pc(l);if(n<=spk)h=l=0;else if(n>=64-spk)h=l=-1}out[at++]=h;out[at++]=l}};
