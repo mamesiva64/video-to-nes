@@ -1,6 +1,6 @@
 /* 動画と MIDI から ROM を作る（ffmpeg が要る。入れたくなければ bwmovie.html をブラウザで開く）
    node cli.js 動画.mp4 -o 出力.nes [--midi 曲.mid | --sound（動画の音を録音のまま。--rate 10〜15、--share 0.45（音に使う割合。書かなければ映像の大きさを見て決める）、--gate -32 で、それより小さい音を無音に。0 でしない）] [--mode thr|auto|dot|edge] [--thr 128] [--hys 12] [--neg] [--spk 0]
-        [--pal 0f,30] [--pals 秒:暗,明/秒:暗,明] [--k 4] [--dict 32768] [--regions 1-4] [--compat（絵柄の上位バンク $5130 を使わない。レトロフリーク向けの仮の物）] [--mapper 3（MMC3。仮）] [--color（カラー13色。MMC5 だけ。仮）] [--start 秒] [--len 秒] [--fit pad|crop|stretch] [--json 数字.json] [--cells 目標.bin] [--expect 出るはずの絵.bin]
+        [--pal 0f,30] [--pals 秒:暗,明/秒:暗,明] [--k 4] [--dict 32768] [--regions 1-4] [--compat（絵柄の上位バンク $5130 を使わない。レトロフリーク向けの実験版）] [--mapper 3（MMC3。実験版）] [--color（カラー13色。MMC5 だけ。実験版）] [--start 秒] [--len 秒] [--fit pad|crop|stretch] [--json 数字.json] [--cells 目標.bin] [--expect 出るはずの絵.bin]
    --k は映像1コマに使う画面の数。4 で毎秒15、5 で12、6 で10 */
 const fs=require('fs'),path=require('path'),os=require('os'),{execFileSync,spawnSync}=require('child_process'),{Worker,isMainThread,parentPort,workerData}=require('worker_threads'),BW=require('./core.js'),M=require('./midi.js'),PCM=require('./pcm.js');require('./mmc3.js');require('./color.js');
 if(!isMainThread){const r=BW.dict(workerData.c,workerData.n,null,workerData.m);parentPort.postMessage(r,[r.dh.buffer,r.dl.buffer,r.uh.buffer,r.ul.buffer,r.cell.buffer,r.as.buffer])}
