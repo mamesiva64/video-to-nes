@@ -7,6 +7,8 @@
 ;   入れかえる直前のコマの 172 行めで割りこみ、拡張 RAM を書く。光線が通りすぎた行だけを追いかけるので、画面は乱れない
 ; 映像のデータ（$A000 の窓）： 頭1バイト（1 明暗を逆に 2 次は次のバンク 4 絵柄の領域 8 色 16 表 128 終わり）のあと、224 マスずつ4つ
 ;   00nnnnnn 変えない  010nnnnn 暗  011nnnnn 明  100nnnnn 新しい番号を順に  101nnnnn 番号を並べる（1〜2バイト）  110nnnnn 続き番号  $E0 区切り  $E1 新しい番号の頭
+;   $E2〜 番号を並べる（色の組が2か3）
+; カラー（cfg_col=1、仮）： 番号の上2ビットが色の組、下14ビットが絵柄。色は、黒と、3色の組が4つ
 ; 録音の音（cfg_aud=2）： 4081 バイトずつの DPCM を $C000 の窓に置き、鳴り終わる割りこみ（残り 864 サイクル）で次へつなぐ。
 ;   間に合わせるため、垂直帰線と拡張 RAM の写しの途中でも、割りこみを受ける
 ; 音のデータ（$8000 の窓）： 1コマ1つ。$80〜$FD は休み、$FE 終わり、$FF 次のバンク、それ以外は変わった声のしるし
@@ -40,6 +42,7 @@ nreg: .res 1
 ncol: .res 1                 ; 色を書きなおす
 cd:   .res 1
 cl:   .res 1
+cpb:  .res 12                ; カラー：4つの組の3色ずつ
 ad:   .res 2                 ; 音
 abk:  .res 1
 await_: .res 1
@@ -79,6 +82,9 @@ cfg_dlev:  .res 8
 cfg_pcc:   .byte 0            ; 録音の数
 cfg_prt:   .byte $8f          ; 録音の速さ（$80 は割りこみ）
 cfg_plv:   .byte 50           ; はじめの高さ
+cfg_col:   .byte 0            ; 1 ならカラー（黒と、3色の組4つ）
+cfg_bt:    .byte 1            ; 上下の端のタイル
+cfg_bx:    .byte $80          ; 上下の端の拡張属性。色の組2（いつも暗い）
 
 reset:
  sei : cld : ldx #$40 : stx $4017 : ldx #$ff : txs : inx : stx $2000 : stx $2001 : stx $4010 : stx $4015
@@ -98,7 +104,8 @@ reset:
   sta $5c00,x : sta $5d00,x : sta $5e00,x : sta $5f00,x : inx
  until eq
  ldx #31
- loop : lda #$80 : sta $5c00,x : sta $5fa0,x : dex : until mi     ; 上下の端は、色の組2（いつも暗い）
+ lda cfg_bx
+ loop : sta $5c00,x : sta $5fa0,x : dex : until mi     ; 上下の端
  lda #1 : sta $5104
  lda #$20 : jsr clrnt : lda #$24 : jsr clrnt
 restart:
@@ -121,7 +128,15 @@ main:
  ldx #0
  jsr get : sta hdr : and #1 : sta ninv
  lda hdr : and #4 : if ne : jsr get : sta nreg : lda #2 : sta np : lda #0 : sta np+1 : end
- lda hdr : and #8 : if ne : jsr get : sta cd : jsr get : sta cl : lda #1 : sta ncol : end
+ lda hdr : and #8 : if ne
+  lda cfg_col : if ne
+   ldy #0
+   loop : jsr get : sta cpb,y : iny : cpy #12 : until eq
+  else
+   jsr get : sta cd : jsr get : sta cl
+  end
+  lda #1 : sta ncol
+ end
  lda hdr : and #16 : if ne
   ldy #0
   loop
@@ -203,19 +218,41 @@ q_4: cmp #$e0 : bcs q_5
  loop : lda tp : sta (dn),y : lda tp+1 : sta (de),y : iny : inc tp : if eq : inc tp+1 : end : dec cnt : until mi
  jmp q_op
 q_5: if eq : rts : end
- GET
- sta np
- GET
- sta np+1 : jmp q_op
+ cmp #$e1 : if eq
+  GET
+  sta np
+  GET
+  sta np+1 : jmp q_op
+ end
+ sbc #$e2 : sta cnt           ; $E2〜$FF 番号を並べる。色の組が2か3（番号の最上位が1）
+ loop
+  GET
+  tax : if mi
+   sta (de),y : ldx #0
+   GET
+   sta (dn),y
+  else
+   lda HOTL,x : sta (dn),y : lda HOTH,x : sta (de),y : ldx #0
+  end
+  iny : dec cnt
+ until mi
+ jmp q_op
 
 clrnt:                        ; A=上位。端の行はタイル1（2つの面とも塗り）
- bit $2002 : sta $2006 : lda #0 : sta $2006 : lda #1 : ldx #32 : jsr fill : lda #0 : ldx #0 : jsr fill : jsr fill : jsr fill : ldx #128 : jsr fill
- lda #1 : ldx #32 : jsr fill : lda #$aa : ldx #64
+ bit $2002 : sta $2006 : lda #0 : sta $2006 : lda cfg_bt : ldx #32 : jsr fill : lda #0 : ldx #0 : jsr fill : jsr fill : jsr fill : ldx #128 : jsr fill
+ lda cfg_bt : ldx #32 : jsr fill : lda #$aa : ldx #64
 fill: loop : sta $2007 : dex : until eq
  rts
 
 setcol:                       ; 組0 面0、組1 面1、組2 端
  lda #$3f : sta $2006 : lda #0 : sta $2006 : sta ncol
+ lda cfg_col : if ne
+  ldx cd
+  .for i,0,4
+  stx $2007 : lda cpb+\i*3 : sta $2007 : lda cpb+\i*3+1 : sta $2007 : lda cpb+\i*3+2 : sta $2007
+  .endfor
+  rts
+ end
  ldx cd : ldy cl : lda inv : if ne : ldx cl : ldy cd : end
  stx $2007 : sty $2007 : stx $2007 : sty $2007
  stx $2007 : stx $2007 : sty $2007 : sty $2007

@@ -30,6 +30,8 @@ const pixels=(C,at)=>{const o=new Uint8Array(W*H);for(let r=0;r<28;r++)for(let c
 const flips=(C,nf)=>{const inv=new Uint8Array(nf);let s=0;for(let f=0;f<nf;f++){if(f){let a=0,b=0;const m=s?-1:0;for(let i=0;i<NC*2;i+=2){const p=C[(f-1)*NC*2+i]^(inv[f-1]?-1:0),q=C[(f-1)*NC*2+i+1]^(inv[f-1]?-1:0),x=C[f*NC*2+i]^m,y=C[f*NC*2+i+1]^m;if(x!==p||y!==q)a++;if(~x!==p||~y!==q)b++}if(b+150<a)s^=1}inv[f]=s}
  for(let f=0;f<nf;f++)if(inv[f])for(let i=f*NC*2,e=i+NC*2;i<e;i++)C[i]=~C[i];return inv};
 
+/* 映像の大きさの、多めの見つもり（変わったマスの数から）。空いた分を音に回すために使う */
+const guess=(C,nf,Q)=>{let n=0;for(let i=NC;i<nf*NC;i++)if(C[i*2]!==C[(i-NC)*2]||C[i*2+1]!==C[(i-NC)*2+1]||Q&&Q[i]!==Q[i-NC])n++;return n*(Q?2.6:2)+nf*8+NC*2};
 /* ---- 数える ---- */
 class Count{constructor(cap=1<<16){this.m=0;this.n=0;this.grow(cap)}
  grow(cap){const oh=this.h,ol=this.l,oc=this.c,n=this.n;this.cap=cap;this.t=new Int32Array(cap*2).fill(-1);this.h=new Int32Array(cap);this.l=new Int32Array(cap);this.c=new Int32Array(cap);if(oh){this.h.set(oh.subarray(0,n));this.l.set(ol.subarray(0,n));this.c.set(oc.subarray(0,n));for(let i=0;i<n;i++){let k=this.hash(this.h[i],this.l[i]);while(this.t[k]>=0)k=k+1&cap*2-1;this.t[k]=i}}}
@@ -63,35 +65,40 @@ function dict(C,N,say,mask){
 /* ---- 3 並べ方 ----
    plan：どのマスを書きかえるかを決める。書きかえないで済ませたずれ（ドット×コマ）が s をこえたら直す
    code：決めた書きかえを、いちばん短い命令の列にする（マスごとの最短の道）。hot は 64 コマごとの、1バイトで指せる 128 種 */
-const SEG=64,SLIP=typeof process!=="undefined"&&process.env&&+process.env.BW_SLIP||6;
+/* 大きくちがう所ほど、早く書きなおす */const GAIN=d=>d>6?d*d*d/36:d;
+const PDIF=18;/* 色の組がちがうときの、ずれの見つもり（ドット） */
+const SEG=64,NS=7,SLIP=typeof process!=="undefined"&&process.env&&+process.env.BW_SLIP||6;
 /* ずれの重み：平らな所のゴミと、細い線の欠けは目立つので重く、半々の絵柄の縁は軽く */
 const WT=Float64Array.from({length:65},(_,p)=>40/(Math.min(p,64-p)+12));
+/* カラーのとき、並べる物は「絵柄×4＋色の組」（D.sh=2、D.q はマスごとの組）。白黒では絵柄そのもの（D.sh=0） */
 /* 64 コマごとの、よく指す 128 種 */
-function hots(R,nf,G){const o=[];for(const D of R){const cnt=new Int32Array(D.dh.length);for(let f=D.a;f<D.b;f+=SEG){const e=Math.min(D.b,f+SEG),seen=[];for(let q=f;q<e;q++)for(let i=0,k=q*NC;i<NC;i++,k++){const g=G[k];if(g>1&&(q===D.a||G[k-NC]!==g)&&!cnt[g]++)seen.push(g)}
-  seen.sort((x,y)=>cnt[y]-cnt[x]||x-y);const H=[0,1];for(const g of seen){if(H.length>=128||cnt[g]<3)break;H.push(g)}for(const g of seen)cnt[g]=0;o[f]=H}}return o}
-function plan(R,nf,s,HT){const G=new Int32Array(nf*NC),acc=new Float64Array(NC),slip=HT?SLIP:0;let bad=0,chg=0,vis=0;
- for(let r=0;r<R.length;r++){const{a,b,dh,dl,uh,ul,cell,as}=R[r],cur=new Int32Array(NC),hh=new Int32Array(128),hl=new Int32Array(128);let H=null,hn=0;acc.fill(0);
-  for(let f=a;f<b;f++){const base=(f-a)*NC,first=r>0&&f===a;if(HT&&HT[f]){H=HT[f];hn=H.length;for(let i=0;i<hn;i++){hh[i]=dh[H[i]];hl[i]=dl[H[i]]}}
-   for(let i=0;i<NC;i++){const u=cell[base+i],h=uh[u],l=ul[u],g=as[u],c=cur[i];let k=g,e=pc(dh[g]^h)+pc(dl[g]^l);if(first||c!==g){const w=WT[pc(h)+pc(l)],q=first&&c>1?99:pc(dh[c]^h)+pc(dl[c]^l);
-     if(u>1&&!first&&(acc[i]+=(q-e)*w)<=s){k=c;e=q}else{acc[i]=0;if(H&&g>1&&u>1){let m=e+slip/w+.01,z=-1;for(let j=2;j<hn;j++){const d=pc(hh[j]^h)+pc(hl[j]^l);if(d<m){m=d;z=j}}if(z>=0&&H[z]!==g){k=H[z];e=m}}}}else acc[i]=0;
-     bad+=e;vis+=e*WT[pc(h)+pc(l)];if(k!==c||first)chg++;cur[i]=k;G[f*NC+i]=k}}}
+function hots(R,nf,G){const o=[];for(const D of R){const sh=D.sh|0,cnt=new Int32Array(D.dh.length<<sh);for(let f=D.a;f<D.b;f+=SEG){const e=Math.min(D.b,f+SEG),seen=[];for(let q=f;q<e;q++)for(let i=0,k=q*NC;i<NC;i++,k++){const g=G[k];if(g>>sh>1&&(q===D.a||G[k-NC]!==g)&&!cnt[g]++)seen.push(g)}
+  seen.sort((x,y)=>cnt[y]-cnt[x]||x-y);const H=[0,1<<sh];for(const g of seen){if(H.length>=128||cnt[g]<3)break;H.push(g)}for(const g of seen)cnt[g]=0;o[f]=H}}return o}
+function plan(R,nf,s,HT){const G=new Int32Array(nf*NC),acc=new Float64Array(NC),slip=HT?(R[0].sh&&!s?2:SLIP):0;let bad=0,chg=0,vis=0;
+ for(let r=0;r<R.length;r++){const{a,b,dh,dl,uh,ul,cell,as,q:cq}=R[r],sh=R[r].sh|0,pm=(1<<sh)-1,cur=new Int32Array(NC),hh=new Int32Array(128),hl=new Int32Array(128);let H=null,hn=0;acc.fill(0);
+  for(let f=a;f<b;f++){const base=(f-a)*NC,first=r>0&&f===a;if(HT&&HT[f]){H=HT[f];hn=H.length;for(let i=0;i<hn;i++){hh[i]=dh[H[i]>>sh];hl[i]=dl[H[i]>>sh]}}
+   for(let i=0;i<NC;i++){const u=cell[base+i],h=uh[u],l=ul[u],t=as[u],p=sh&&t?cq[base+i]:0,g=t<<sh|p,c=cur[i];let k=g,e=pc(dh[t]^h)+pc(dl[t]^l);if(first||c!==g){const w=sh?1.4:WT[pc(h)+pc(l)],q=first&&c>>sh>1?99:pc(dh[c>>sh]^h)+pc(dl[c>>sh]^l)+(sh&&t&&c>>sh&&(c&pm)!==p?PDIF:0);
+     if(u>1&&!first&&(acc[i]+=GAIN(q-e)*w)<=s){k=c;e=q}else{acc[i]=0;if(H&&g>>sh>1&&u>1){let m=e+slip/w+.01,z=-1;for(let j=2;j<hn;j++){if(sh&&(H[j]&pm)!==p)continue;const d=pc(hh[j]^h)+pc(hl[j]^l);if(d<m){m=d;z=j}}if(z>=0&&H[z]!==g){k=H[z];e=m}}}}else acc[i]=0;
+     bad+=e;vis+=e*(sh?1.4:WT[pc(h)+pc(l)]);if(k!==c||first)chg++;cur[i]=k;G[f*NC+i]=k}}}
  return{G,bad,chg,vis}}
-const HB=new Float64Array(226*6),FR=new Int8Array(226*6);
+const HB=new Float64Array(226*NS),FR=new Int8Array(226*NS);
 function code(R,nf,pl,want,HT){const{G}=pl,recs=want?new Array(nf):null,ids=want?new Int32Array(nf*NC):null;let bytes=0;const T=new Int32Array(224),ST=new Uint8Array(224),JP=new Uint8Array(224);
- for(let r=0;r<R.length;r++){const D=R[r],id=new Int32Array(D.dh.length).fill(-1),tiles=[0,1],hot=new Uint8Array(D.dh.length),hi=new Int16Array(D.dh.length);id[0]=0;id[1]=1;let next=2,np=2;const alloc=g=>{if((next&16383)<2)next=(next&~16383)+2;id[g]=next;tiles[next]=g;return next++},P=r?R[r-1].b*NC-NC:-1;
+ for(let r=0;r<R.length;r++){const D=R[r],sh=D.sh|0,ne=D.dh.length<<sh,id=new Int32Array(ne).fill(-1),tid=sh?new Int32Array(D.dh.length).fill(-1):null,tiles=[0,1],hot=new Uint8Array(ne),hi=new Int16Array(ne);id[0]=0;for(let p=0;p<1<<sh;p++)id[1<<sh|p]=1|p<<14;if(sh)tid[0]=0,tid[1]=1;let next=2,np=2,fresh=true;const alloc=g=>{if(sh){const t=g>>2;fresh=tid[t]<0;if(fresh){tid[t]=next;tiles[next++]=t}return id[g]=tid[t]|(g&3)<<14}if((next&16383)<2)next=(next&~16383)+2;id[g]=next;tiles[next]=g;return next++},P=r?R[r-1].b*NC-NC:-1;
   for(let f=D.a;f<D.b;f++){const first=r>0&&f===D.a,rec=want?[0]:null;let n=1;if(first){n++;if(want){rec[0]|=4;rec.push(r)}}
    if((f-D.a)%SEG===0){hot.fill(0);const H=HT[f];H.forEach((g,i)=>{hot[g]=1;hi[g]=i;if(id[g]<0)alloc(g)});n+=257;if(want){rec[0]|=16;rec.push({hot:H})}}
    for(let q=0;q<4;q++){const o=f*NC+q*224;/* T：番号。-1 はじめて（順にふる） */
-    for(let i=0;i<224;i++){const g=G[o+i],pg=f===0?0:first?(G[P+q*224+i]<2?G[P+q*224+i]:-1):G[o+i-NC];ST[i]=pg===g?1:0;JP[i]=0;if(id[g]<0){const z=alloc(g);T[i]=-1-z;if(z!==np){JP[i]=1;n+=3}np=z+1}else T[i]=id[g]}
-    /* 種類：0 変えない 1 暗 2 明 3 新しい 4 並べる 5 続き番号 */
-    HB.fill(1e9);HB[0]=0;let last=0;for(let i=0;i<224;i++){const g=G[o+i],t=T[i];if(!ST[i])last=i+1;let bk=0,bv=1e9;for(let k=0;k<6;k++)if(HB[i*6+k]<bv){bv=HB[i*6+k];bk=k}const J=(i+1)*6;
-     const go=(k,ent,stay,ok=true)=>{const c=HB[i*6+k]+stay;if(ok&&i&&c<=bv+ent){HB[J+k]=c;FR[J+k]=k}else{HB[J+k]=bv+ent;FR[J+k]=i?bk:-1}};
-     if(t<0){go(3,1,0,!JP[i]);continue}if(ST[i])go(0,1,0);if(g===0)go(1,1,0);if(g===1)go(2,1,0);const c=hot[g]?1:2;go(4,1+c,c);if(g>1)go(5,3,0,i>0&&T[i-1]>1&&T[i-1]===t-1)}
-    let k=0,v=1e9;if(last){for(let j=0;j<6;j++)if(HB[last*6+j]<v){v=HB[last*6+j];k=j}n+=v}n++;
-    if(want){const W=new Uint8Array(last);for(let i=last;i>0;i--){W[i-1]=k;k=FR[i*6+k]}
-     for(let i=0;i<last;){const k=W[i];let j=i+1;const lim=k===0?64:32;while(j<last&&j-i<lim&&W[j]===k&&(k!==5||T[j]===T[j-1]+1)&&(k!==3||!JP[j]))j++;const m=j-i;
+    for(let i=0;i<224;i++){const g=G[o+i],pg=f===0?0:first?(G[P+q*224+i]>>sh<2?G[P+q*224+i]:-1):G[o+i-NC];ST[i]=pg===g?1:0;JP[i]=0;if(id[g]<0){const z=alloc(g);if(!fresh)T[i]=z;else{T[i]=-1-z;if(!sh){if(z!==np){JP[i]=1;n+=3}np=z+1}}}else T[i]=id[g]}
+    /* カラー：続きの番号にならない新しい絵柄は、3つ以上つづくときだけ「頭」を書き、ほかは番号で並べる */
+    if(sh)for(let i=0;i<224;){if(T[i]>=0){i++;continue}const z=-1-T[i],L=[i];let j=i+1;for(;j<224;j++)if(T[j]<0){if(-1-T[j]!==z+L.length)break;L.push(j)}if(z===np)np+=L.length;else if(L.length>2){JP[i]=1;n+=3;np=z+L.length}else for(const x of L)T[x]=-1-T[x];i=j}
+    /* 種類：0 変えない 1 暗 2 明 3 新しい 4 並べる 5 続き番号 6 並べる（色の組が2か3） */
+    HB.fill(1e9);HB[0]=0;let last=0;for(let i=0;i<224;i++){const g=G[o+i],t=T[i];if(!ST[i])last=i+1;let bk=0,bv=1e9;for(let k=0;k<NS;k++)if(HB[i*NS+k]<bv){bv=HB[i*NS+k];bk=k}const J=(i+1)*NS;
+     const go=(k,ent,stay,ok=true)=>{const c=HB[i*NS+k]+stay;if(ok&&i&&c<=bv+ent){HB[J+k]=c;FR[J+k]=k}else{HB[J+k]=bv+ent;FR[J+k]=i?bk:-1}};
+     if(t<0){go(3,1,0,!JP[i]);continue}if(ST[i])go(0,1,0);if(g===0)go(1,1,0);if(t===1)go(2,1,0);const c=hot[g]?1:2;if(c<2||t<32768)go(4,1+c,c);if(sh&&(c<2||t>32767))go(6,1+c,c);if(g>1)go(5,3,0,i>0&&T[i-1]>1&&T[i-1]===t-1)}
+    let k=0,v=1e9;if(last){for(let j=0;j<NS;j++)if(HB[last*NS+j]<v){v=HB[last*NS+j];k=j}n+=v}n++;
+    if(want){const W=new Uint8Array(last);for(let i=last;i>0;i--){W[i-1]=k;k=FR[i*NS+k]}
+     for(let i=0;i<last;){const k=W[i];let j=i+1;const lim=k===0?64:k===6?30:32;while(j<last&&j-i<lim&&W[j]===k&&(k!==5||T[j]===T[j-1]+1)&&(k!==3||!JP[j]))j++;const m=j-i;
       if(k===0)rec.push(m-1);else if(k===1)rec.push(0x40|m-1);else if(k===2)rec.push(0x60|m-1);else if(k===3){const z=-1-T[i];if(JP[i])rec.push(0xe1,z&255,z>>8);rec.push(0x80|m-1)}
-      else if(k===4){rec.push(0xa0|m-1);for(let x=i;x<j;x++){const g=G[o+x];if(hot[g])rec.push(hi[g]);else rec.push(0x80|T[x]>>8,T[x]&255)}}else rec.push(0xc0|m-1,T[i]&255,T[i]>>8);i=j}
+      else if(k===4||k===6){rec.push(k===4?0xa0|m-1:0xe1+m);for(let x=i;x<j;x++){const g=G[o+x];if(hot[g])rec.push(hi[g]);else rec.push(0x80|T[x]>>8,T[x]&255)}}else rec.push(0xc0|m-1,T[i]&255,T[i]>>8);i=j}
      rec.push(0xe0)}}
    if(want){const z=[];for(const x of rec)if(typeof x==='object'){for(let i=0;i<128;i++)z.push(id[x.hot[i]??0]&255);for(let i=0;i<128;i++)z.push(id[x.hot[i]??0]>>8)}else z.push(x);recs[f]=z;for(let i=0;i<NC;i++)ids[f*NC+i]=id[G[f*NC+i]];bytes+=z.length}else bytes+=n}
   D.tiles=tiles;D.used=next}
@@ -106,24 +113,25 @@ function split(C,nf,k){if(k<2||nf<k*2)return[[0,nf]];const w=new Float64Array(nf
 const FIX=4;
 function pack(P,E,R,o){/* P 再生プログラム、E 並べ方、o：pal [暗,明]、inv、k、audio */
  const v=[new Uint8Array(8192)];let n=0;const last=E.recs.length-1,pals=(o.pals||[]).slice().sort((a,b)=>a.f-b.f);let lastHdr=null;
- E.recs.forEach((r,f)=>{const p=pals.filter(x=>x.f===f).pop();let rec=r;if(p){const at=rec[0]&4?2:1;rec=[...r.slice(0,at),p.d,p.l,...r.slice(at)];rec[0]|=8}else rec=r.slice();if(o.inv&&o.inv[f])rec[0]|=1;if(f===last)rec[0]|=128;if(n+rec.length>8192){v[v.length-1][lastHdr]|=2;v.push(new Uint8Array(8192));n=0}lastHdr=n;v[v.length-1].set(rec,n);n+=rec.length});
+ E.recs.forEach((r,f)=>{const p=pals.filter(x=>x.f===f).pop();let rec=r;if(p){const at=rec[0]&4?2:1;rec=[...r.slice(0,at),...(p.c||[p.d,p.l]),...r.slice(at)];rec[0]|=8}else rec=r.slice();if(o.inv&&o.inv[f])rec[0]|=1;if(f===last)rec[0]|=128;if(n+rec.length>8192){v[v.length-1][lastHdr]|=2;v.push(new Uint8Array(8192));n=0}lastHdr=n;v[v.length-1].set(rec,n);n+=rec.length});
  const A=[];if(o.pcm)A.push(...o.pcm.banks);else if(o.audio&&o.audio.length){let b=new Uint8Array(8192),m=0;for(const t of o.audio){if(m+t.length>8191){b[m]=0xff;A.push(b);b=new Uint8Array(8192);m=0}b.set(t,m);m+=t.length}b[m]=0xfe;A.push(b)}
  const need=v.length+A.length+FIX;let np=16;while(np<need)np*=2;if(np>128)return{over:need};
  const prg=new Uint8Array(np*8192).fill(255),un=s=>Uint8Array.from(typeof Buffer!=='undefined'?Buffer.from(s,'base64'):atob(s),c=>typeof c==='string'?c.charCodeAt(0):c);
  v.forEach((b,i)=>prg.set(b,i*8192));A.forEach((b,i)=>prg.set(b,(v.length+i)*8192));for(const b in P.banks)prg.set(un(P.banks[b]),(b-128+np)*8192);
- const at=s=>(np-1)*8192+P.sym[s]-0xe000,pal=o.pal||[0x0f,0x30];prg[at('cfg_dark')]=pal[0];prg[at('cfg_light')]=pal[1];prg[at('cfg_k')]=o.k||4;prg[at('cfg_abk')]=v.length;prg[at('cfg_aud')]=o.pcm?2:A.length?1:0;if(o.pcm){prg[at('cfg_pcc')]=o.pcm.count;prg[at('cfg_prt')]=0x80|o.pcm.rate;prg[at('cfg_plv')]=o.pcm.d0}if(o.line)prg[at('cfg_line')]=o.line;
+ const at=s=>(np-1)*8192+P.sym[s]-0xe000,pal=o.pal||[0x0f,0x30];prg[at('cfg_dark')]=pal[0];prg[at('cfg_light')]=pal[1];prg[at('cfg_k')]=o.k||4;prg[at('cfg_abk')]=v.length;prg[at('cfg_aud')]=o.pcm?2:A.length?1:0;if(o.pcm){prg[at('cfg_pcc')]=o.pcm.count;prg[at('cfg_prt')]=0x80|o.pcm.rate;prg[at('cfg_plv')]=o.pcm.d0}if(o.line)prg[at('cfg_line')]=o.line;if(o.col){prg[at('cfg_col')]=1;prg[at('cfg_bt')]=prg[at('cfg_bx')]=0}
  let d=0;P.drums.forEach(([nm,lev,b64],i)=>{const b=un(b64);d=Math.ceil(d/64)*64;prg.set(b,(np-2)*8192+d);prg[at('cfg_dadr')+i]=d/64;prg[at('cfg_dlen')+i]=(b.length-1)/16;prg[at('cfg_drate')+i]=15;prg[at('cfg_dlev')+i]=lev;d+=b.length});
- let nr=1;while(nr<R.length)nr*=2;const chr=new Uint8Array(nr*262144);R.forEach((D,r)=>{const put=(id,h,l)=>{const p=r*262144+(id&16383)*16+(id>>14)*8;for(let y=0;y<4;y++){chr[p+y]=h>>>24-y*8;chr[p+4+y]=l>>>24-y*8}};put(1,-1,-1);put(16385,-1,-1);for(let id=2;id<D.used;id++){const g=D.tiles[id];if(g!==undefined&&(id&16383)>1)put(id,D.dh[g],D.dl[g])}});
+ let nr=1;while(nr<R.length)nr*=2;const chr=new Uint8Array(nr*262144);R.forEach((D,r)=>{const put=(id,h,l)=>{if(o.col){const p=r*262144+id*16,w=v=>(v&8?192:0)|(v&4?48:0)|(v&2?12:0)|(v&1?3:0);for(let y=0;y<8;y++){chr[p+y]=w(h>>>28-y*4&15);chr[p+8+y]=w(l>>>28-y*4&15)}return}const p=r*262144+(id&16383)*16+(id>>14)*8;for(let y=0;y<4;y++){chr[p+y]=h>>>24-y*8;chr[p+4+y]=l>>>24-y*8}};put(1,-1,-1);if(!o.col)put(16385,-1,-1);for(let id=2;id<D.used;id++){const g=D.tiles[id];if(g!==undefined&&(id&16383)>1)put(id,D.dh[g],D.dl[g])}});
  const h=new Uint8Array(16);h.set([0x4e,0x45,0x53,0x1a,np/2,chr.length/8192,0x50,0x08,0,0,7,0,0,0,0,0]);const rom=new Uint8Array(16+prg.length+chr.length);rom.set(h);rom.set(prg,16);rom.set(chr,16+prg.length);return{rom,vb:v.length,ab:A.length,np,nr}}
 
 /* 全部。o：k 映像1コマの垂直帰線の数、pal pals audio（音符の記録）か pcm（録音。pcm.js）、N 1領域の絵柄の数、regions、job(名前,引数)→約束（別の糸で計算するとき） */
-async function make(C,nf,P,o={}){const say=o.say||(()=>{}),N=Math.min(o.N||PERREG,PERREG)-RES,inv=o.flip===false?new Uint8Array(nf):flips(C,nf);
+async function make(C,nf,P,o={}){const say=o.say||(()=>{}),col=o.col,MN=col?16384:PERREG,N=Math.min(o.N||MN,MN)-RES,inv=o.flip===false||col?new Uint8Array(nf):flips(C,nf);if(col)o={...o,pal:[15,48],pals:col.pals};
  const S=new Count(1<<18);for(let i=0;i<nf*NC*2;i+=2)S.add(C[i],C[i+1]);const uniq=S.n;let k=o.regions||Math.min(4,Math.max(1,Math.ceil(uniq/(N*1.02))));if(k===3&&!o.regions)k=4;const cut=split(C,nf,k);say('dict',0);
- const job=o.job||((c,n,m)=>dict(c,n,null,m)),t0=Date.now(),mk=G=>Promise.all(cut.map(async([a,b])=>{let m=null;if(G){m=new Uint8Array((b-a)*NC);for(let i=0,k=a*NC;i<m.length;i++,k++)m[i]=i<NC||G[k]!==G[k-NC]?1:0}return{a,b,...await job(C.slice(a*NC*2,b*NC*2),N,m)}}));
+ const job=o.job||((c,n,m)=>dict(c,n,null,m)),t0=Date.now(),mk=G=>Promise.all(cut.map(async([a,b])=>{let m=null;if(G){m=new Uint8Array((b-a)*NC);for(let i=0,k=a*NC;i<m.length;i++,k++)m[i]=i<NC||G[k]!==G[k-NC]?1:0}return{a,b,...await job(C.slice(a*NC*2,b*NC*2),N,m),...(col?{sh:2,q:col.Q.subarray(a*NC,b*NC)}:{})}}));
  let R=await mk();const t1=Date.now(),spare=8192*(128-FIX)-(o.pcm?o.pcm.banks.length*8192:o.audio?o.audio.reduce((a,t)=>a+t.length,0)*1.002+8192:0),lim=Math.min(o.maxPrg||1e9,spare)*.982;
- const fit=(lo,hi)=>{let E=encode(R,nf,lo);if(E.bytes<=lim)return[lo,E];while(hi<900&&(E=encode(R,nf,hi)).bytes>lim){lo=hi;hi*=2}while(hi-lo>Math.max(1,lo*.04)){const m=(lo+hi)/2,z=encode(R,nf,m);if(z.bytes>lim)lo=m;else{hi=m;E=z}}return[hi,E]};
+ const fit=(lo,hi)=>{let E=encode(R,nf,lo);if(E.bytes<=lim)return[lo,E];while(hi<20000&&(E=encode(R,nf,hi)).bytes>lim){lo=hi;hi*=2}while(hi-lo>Math.max(1,lo*.04)){const m=(lo+hi)/2,z=encode(R,nf,m);if(z.bytes>lim)lo=m;else{hi=m;E=z}}return[hi,E]};
  let[s,E]=fit(o.slack||0,16);say('fit',.6);if(R.some(D=>D.U>N)){R=await mk(E.G);[s,E]=fit(o.slack||0,Math.max(4,s))}
- let r;for(;;){E=encode(R,nf,s,true);r=pack(P,E,R,{...o,inv});if(r.rom||s>=600)break;s+=1+(s>>4)}
+ let r;for(;;){E=encode(R,nf,s,true);r=pack(P,E,R,{...o,inv});if(r.rom||s>=20000)break;s+=1+(s>>4)}
  if(!r.rom)throw Object.assign(Error('長すぎて入りません（'+r.over+' バンク要る。128 まで）。コマ数を下げるか、短くしてください'),{en:'Too long to fit ('+r.over+' banks needed, 128 available). Lower the frame rate or shorten the clip.'});say('done',1);
- return{rom:r.rom,inv,stat:{frames:nf,uniq,regions:R.length,dict:R.map(D=>D.used),slack:+s.toFixed(1),badPct:E.bad/(nf*W*H)*100,vis:E.vis/(nf*W*H)*100,video:E.bytes,chg:E.chg/nf,prgKB:r.np*8,chrKB:r.nr*256,vbanks:r.vb,abanks:r.ab,tDict:t1-t0,tAll:Date.now()-t0},view:f=>{const o=new Int32Array(NC*2),D=R.find(D=>f>=D.a&&f<D.b);for(let i=0;i<NC;i++){const id=E.ids[f*NC+i],g=id<2?id:D.tiles[id];o[i*2]=D.dh[g];o[i*2+1]=D.dl[g]}return pixels(o,0)}}}
-return{W,H,NC,FPS,Bin,cells,pixels,dict,encode,split,flips,pack,make,pc,Count,Near}});
+ /* カラーは、点（横2ドット）の色が変わった数を数えなおす */if(col){let n=0;for(const D of R)for(let f=D.a;f<D.b;f++)for(let i=0;i<NC;i++){const u=D.cell[(f-D.a)*NC+i],g=E.G[f*NC+i],t=g>>2,h=D.uh[u],l=D.ul[u];n+=(g&3)!==col.Q[f*NC+i]&&t&&u?pc(h|l|D.dh[t]|D.dl[t]):pc(h^D.dh[t]|l^D.dl[t])}E.bad=n*2}
+ return{rom:r.rom,inv,stat:{frames:nf,uniq,regions:R.length,dict:R.map(D=>D.used),slack:+s.toFixed(1),badPct:E.bad/(nf*W*H)*100,vis:E.vis/(nf*W*H)*100,video:E.bytes,chg:E.chg/nf,prgKB:r.np*8,chrKB:r.nr*256,vbanks:r.vb,abanks:r.ab,tDict:t1-t0,tAll:Date.now()-t0},/* 白黒は 0/1、カラーは NES の色番号 */view:f=>{const Q=new Uint8Array(NC),o=new Int32Array(NC*2),D=R.find(D=>f>=D.a&&f<D.b);for(let i=0;i<NC;i++){let id=E.ids[f*NC+i];if(col){Q[i]=id>>14;id&=16383}const g=id<2?id:D.tiles[id];o[i*2]=D.dh[g];o[i*2+1]=D.dl[g]}return col?API.paint(o,0,Q,0,col.pals.filter(p=>p.f<=f).pop().c):pixels(o,0)}}}
+const API={guess,W,H,NC,FPS,Bin,cells,pixels,dict,encode,split,flips,pack,make,pc,Count,Near};return API});

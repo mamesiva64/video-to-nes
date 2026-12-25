@@ -1,7 +1,7 @@
 /* ROM をエミュレーターで最後まで動かして、出るはずの絵と1ドットずつ比べる
    node check.js 映像.nes 出るはずの絵.bin [--k 4] [--raw 画面.gray] [--wav 音.wav] [--max コマ] */
 const fs=require('fs'),path=require('path'),NES=require('../nes.js'),a=process.argv.slice(2),o={k:4};const F=[];for(let i=0;i<a.length;i++)a[i].startsWith('--')?o[a[i].slice(2)]=a[++i]:F.push(a[i]);o.k=+o.k;
-const S=JSON.parse(fs.readFileSync(path.join(__dirname,'player.json'))).sym,rom=new Uint8Array(fs.readFileSync(F[0])),n=new NES(rom,{sampleRate:48000,seed:3,strict:true});n.power();
+const rom=new Uint8Array(fs.readFileSync(F[0])),S=JSON.parse(fs.readFileSync(path.join(__dirname,rom[6]>>4===4?'player3.json':'player.json'))).sym,n=new NES(rom,{sampleRate:48000,seed:3,strict:true});n.power();
 const E=F[1]?fs.openSync(F[1],'r'):0,nf=E?fs.fstatSync(E).size/57344:1e9,buf=Buffer.alloc(57344),t0=Date.now();let cur=-1,bad=0,badF=0,first=null,cnt=0,edge=0,scr=0;const raw=o.raw?fs.openSync(o.raw,'w'):0,wav=[];
 const r16=s=>n.ram[S[s]]|n.ram[S[s]+1]<<8;const PAL=NES.PALETTE.map(c=>{const v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));return Math.round(v[0]*.3+v[1]*.59+v[2]*.11)});let dk=null,start=0;
 for(let i=0;i<(o.max?+o.max:nf*o.k+200);i++){n.frame();const s=r16('shown');wav.push(Float32Array.from(n.takeAudio()));if(!s){start=i+1;continue}

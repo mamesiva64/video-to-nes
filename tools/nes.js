@@ -1,4 +1,4 @@
-/* nes.js — NTSC NES (2A03 / 2C02) + MMC5 emulator, one file, no dependencies.
+/* nes.js — NTSC NES (2A03 / 2C02) + MMC5 (and MMC3) emulator, one file, no dependencies.
  *
  *   const NES = require('./nes.js');            // node; in a browser: <script src="nes.js"> gives a global NES
  *   const nes = new NES(romBytes, {sampleRate:48000, seed:1, strict:true});
@@ -137,7 +137,7 @@ class NES {
     this.mapper = rom[6] >> 4 | rom[7] & 0xf0;
     let prg = rom[4], chr = rom[5];
     if (nes2) { this.mapper |= (rom[8] & 15) << 8; prg |= (rom[9] & 15) << 8; chr |= (rom[9] >> 4) << 8; }
-    if ([0, 1, 2, 3, 5].indexOf(this.mapper) < 0) throw new Error('mapper ' + this.mapper + ' is not supported');
+    if ([0, 1, 2, 3, 4, 5].indexOf(this.mapper) < 0) throw new Error('mapper ' + this.mapper + ' is not supported');
     let wram;
     if (nes2) { const sz = n => n ? 64 << n : 0; wram = sz(rom[10] & 15) + sz(rom[10] >> 4); }
     else wram = this.mapper === 5 ? 65536 : 8192;
@@ -203,6 +203,8 @@ class NES {
 
     // ---- mapper 1-3
     this.m1sh = 0x10; this.m1ctl = 0x0c; this.m1c0 = 0; this.m1c1 = 0; this.m1p = 0; this.bank = 0; this.m1last = -9;
+    // ---- mapper 4 (MMC3, Sharp behaviour: an IRQ whenever a clock leaves the counter at 0)
+    this.m3r = new Uint8Array(8); this.m3sel = 0; this.m3nt = 0; this.m3lat = 0; this.m3cnt = 0; this.m3rel = 0; this.m3a12 = 0;
 
     // ---- APU
     this.p0 = new Pulse(1, 0); this.p1 = new Pulse(0, 0); this.p2 = new Pulse(0, 1); this.p3 = new Pulse(0, 1);
@@ -265,6 +267,7 @@ class NES {
     }
     this.tail = 0; this.prgHook = 0;
     this.m1sh = 0x10; this.m1ctl = 0x0c; this.m1c0 = this.m1c1 = this.m1p = this.bank = 0; this.m1last = -9;
+    if (this.mapper === 4) { for (let i = 0; i < 8; i++) this.m3r[i] = rnd(); this.m3sel = rnd(); this.m3nt = rnd() & 1; this.m3lat = rnd(); this.m3cnt = rnd(); this.m3rel = 0; this.m3a12 = 0; this.mmcPend = 0; this.mmcEn = 0; }
     this.mapAll();
     for (const p of [this.p0, this.p1, this.p2, this.p3, this.noi]) {
       p.duty = p.halt = p.cvol = p.vol = p.per = p.next = p.seq = p.len = p.en = p.envStart = p.envDiv = p.envDec = 0;
@@ -417,6 +420,12 @@ class NES {
         else if (sl < 240) q = dt <= 4 ? 4 - dt : sl < 239 ? 345 - dt : INF;
         if (this.inFrame && q < INF) q = this.mmcCmp > this.mmcSc ? q + (this.mmcCmp - this.mmcSc - 1) * 341 : INF;
       }
+      if (q < e) e = q;
+    }
+    if (this.mapper === 4 && this.mmcEn) {
+      let q = INF; const d = this.m3dot();
+      if (this.mmcPend) q = this.irqLine & 4 ? INF : this.mmcLineAt - this.pclk;
+      else if (this.ren | (this.pend & 1 && this.maskNext & 0x18)) { q = d - this.dt; if (q < 0) q += 341; }
       if (q < e) e = q;
     }
     // dot number pclk+e must be finished: cyc*3+OFF >= pclk+e+1
@@ -671,6 +680,7 @@ class NES {
           this.t = this.t & 0x7f00 | v; this.w = 0;
           if (this.ren) this.splitWarn(6, 'v is reloaded');
           this.vNext = this.t; this.vAt = this.pclk + V_DELAY; this.pend |= 2;
+          if (this.mapper === 4 && !this.rendering()) this.m3bus(this.t);
         }
         break;
       case 7: {
@@ -748,10 +758,11 @@ class NES {
         const left = 257 - dt >> 3, k = n >> 3; this.bgTiles(k < left ? k : left); continue;
       }
       if (dt === 257 && n >= 64 && sl !== 261) {
+        if (this.mapper === 4 && this.m3dot() === 260) this.m3clock(this.pclk + 3);
         this.at257(); for (let i = 0; i < this.sprCnt; i++) this.sprOne(i);
         this.dt = 321; this.pclk += 64; continue;
       }
-      if (dt === 321 && n >= 16) { this.preTiles(); continue; }
+      if (dt === 321 && n >= 16) { if (this.mapper === 4 && this.m3dot() === 324) this.m3clock(this.pclk + 3); this.preTiles(); continue; }
       this.ppuDot();
     }
   }
@@ -804,6 +815,7 @@ class NES {
   }
   renderDot(sl, dt) {
     if (dt === 0) return;
+    if (this.mapper === 4 && dt === this.m3dot()) this.m3clock(this.pclk);
     if (dt <= 256) {
       if (sl < 240) {
         if (dt === 65) this.evalSprites();
@@ -1156,6 +1168,13 @@ class NES {
       const c = this.m1ctl, p = this.m1p & 15; nt = [0, 0x55, 0x44, 0x50][c & 3];
       if ((c & 8) === 0) { b16(4, p & 14); b16(6, p | 1); } else if (c & 4) { b16(4, p); b16(6, 15); } else { b16(4, 0); b16(6, p); }
       if (c & 16) { c0 = this.m1c0 << 12; c1 = this.m1c1 << 12; } else { c0 = (this.m1c0 & 30) << 12; c1 = c0 | 0x1000; }
+    } else if (this.mapper === 4) {
+      const g = this.m3r, x = this.m3sel & 128 ? 4 : 0, y = this.m3sel & 64 ? 2 : 0, b8 = (pg, b) => { off[pg] = (b << 13) & n; };
+      b8(4 + y, g[6] & 63); b8(5, g[7] & 63); b8(6 - y, 254); b8(7, 255);
+      const c = [g[0] & 254, g[0] | 1, g[1] & 254, g[1] | 1, g[2], g[3], g[4], g[5]];
+      for (let i = 0; i < 8; i++) this.chrA[i ^ x] = c[i] << 10 & this.chrMask;
+      nt = this.m3nt ? 0x50 : 0x44; for (let i = 0; i < 4; i++) this.ntOff[i] = (nt >> i * 2 & 3) << 10;
+      return;
     } else { b16(4, this.mapper === 2 ? this.bank : 0); b16(6, 255); if (this.mapper === 3) { c0 = this.bank << 13; c1 = c0 | 0x1000; } }
     for (let i = 0; i < 4; i++) { this.chrA[i] = c0 + (i << 10) & this.chrMask; this.chrA[i + 4] = c1 + (i << 10) & this.chrMask; this.ntOff[i] = (nt >> i * 2 & 3) << 10; }
   }
@@ -1168,8 +1187,34 @@ class NES {
       if (!f) return;
       const r = this.m1sh; this.m1sh = 16;
       if (a < 0xa000) this.m1ctl = r; else if (a < 0xc000) this.m1c0 = r; else if (a < 0xe000) this.m1c1 = r; else this.m1p = r;
+    } else if (this.mapper === 4) {
+      if (this.regLog !== null) this.log(a, v);
+      switch (a & 0xe001) {
+        case 0x8000: this.m3sel = v; this.mapAll(); break;
+        case 0x8001: if ((this.m3sel & 7) < 6 && v !== this.m3r[this.m3sel & 7]) this.m3mid(); this.m3r[this.m3sel & 7] = v; this.mapAll(); break;
+        case 0xa000: this.m3nt = v & 1; this.mapAll(); break;
+        case 0xa001: break;                               // PRG RAM protect
+        case 0xc000: this.m3lat = v; break;
+        case 0xc001: this.m3cnt = 0; this.m3rel = 1; break;
+        case 0xe000: this.mmcEn = 0; this.mmcPend = 0; this.updIrq(); this.calcSync(); break;
+        case 0xe001: this.mmcEn = 1; this.calcSync(); break;
+      }
+      return;
     } else this.bank = v;
     this.mapAll();
+  }
+  // MMC3: the counter is clocked when PPU A12 rises after being low for a while.  With 8x8 sprites and the two layers in
+  // different pattern tables that is once per rendered line: dot 260 (sprites at $1000) or dot 324 (background at $1000).
+  // Both layers in one table, or 8x16 sprites, clock it in ways that are not emulated.
+  m3dot() { return this.bgTab ? 324 : 260; }
+  m3clock(at) {
+    if (this.ren && !this.big && (this.bgTab >> 12) === (this.sprTab >> 12)) { this.warn('mmc3-a12', 'background and sprites use the same pattern table: the MMC3 scanline counter does not run'); return; }
+    if (this.m3cnt === 0 || this.m3rel) { this.m3cnt = this.m3lat; this.m3rel = 0; } else this.m3cnt--;
+    if (this.m3cnt === 0 && this.mmcEn && !this.mmcPend) { this.mmcPend = 1; this.mmcLineAt = at; }
+  }
+  m3bus(a) { const h = a >> 12 & 1; if (h && !this.m3a12) this.m3clock(this.pclk); this.m3a12 = h; }   // $2006 outside rendering
+  m3mid() {   // a pattern bank changes while the picture is being drawn
+    if (this.ren && this.sl < 240 && !(this.dt >= 256 && this.dt <= 321)) this.warn('chr-midline', 'pattern bank change at line ' + this.sl + ' dot ' + this.dt + ', outside hblank');
   }
 
   // ------------------------------------------------------------------ APU

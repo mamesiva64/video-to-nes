@@ -42,7 +42,9 @@ const target=(x,g,s,lo=0)=>{const t=new Float32Array(x.length);for(let i=0;i<x.l
 function loud(x,sr){const n=Math.min(x.length,Math.floor(sr*.8)),at=[.12,.35,.6,.85].map(p=>Math.max(0,Math.floor((x.length-n)*p)));const R=[];for(const g of[.06,.08,.1,.13,.17,.22,.3]){let s=0;for(const a of at){const t=target(x.subarray(a,a+n),g),r=bits(t,4,sr);const k=1-Math.exp(-2*Math.PI*4200/sr);let p=0,u=0,v=0;for(let i=0;i<n;i++){u+=k*(t[i]-D0-u);v+=k*(u-v);p+=v*v}s+=Math.log10((p/n+.05)/(r.err+.01))*10}R.push({g,snr:s/at.length})}const top=Math.max(...R.map(q=>q.snr));return R.filter(q=>q.snr>=top-2).pop()}
 /* 音の ROM に使えるバンクの数から、入る中で一番細かい速さを選ぶ */
 const banks=(sec,r)=>Math.ceil(Math.ceil(sec*hz(r)/8/CH)/2);
-const pick=(sec,max)=>{for(const r of[15,14,13,12,11,10])if(banks(sec,r)<=max)return r;return -1};
+/* 長くて入らないときは、もっと粗くしてでも、hard バンクまで使う */const pick=(sec,max,hard=0)=>{for(const r of[15,14,13,12,11,10])if(banks(sec,r)<=max)return r;for(const r of[10,9,8])if(banks(sec,r)<=hard)return r;return -1};
+/* 音に使うバンクの数の上限から選ぶ。m3：MMC3。free：映像の大きさが分かったあとの、空き（バンク） */
+const auto=(sec,m3,free=0)=>{const lim=m3?[27,40,48]:[55,90,110],r=pick(sec,lim[0],lim[1]);return Math.max(r,free>0?pick(sec,Math.min(free,lim[2])):-1)};
 /* x：-1〜1 の1本の音、sr：その速さ、sec：長さ、rate：10〜15、thr：無音にする境目（dB。-60 くらいから -14 くらい。0 なら、もともと音のない所だけ）。返す：バンクの並びと数字 */
 function make(x,sr,sec,rate,say,thr=GATE){if(!thr)thr=-75;const to=hz(rate),n=Math.ceil(sec*to/8/CH)*CH*8;const w=resample(x,sr,to,Math.min(n,Math.floor(x.length/sr*to))),f=Math.min(w.length,to*.01|0);let m=0;for(let i=0;i<w.length;i++)m+=w[i];m/=w.length||1;for(let i=0;i<w.length;i++)w[i]-=m;for(let i=0;i<f;i++){w[i]*=i/f;w[w.length-1-i]*=i/f}
  let z=new Float32Array(n);z.set(w);const G=gate(z,to,thr);if(!G)return null;z=level(z,to,thr);if(!z)return null;
@@ -50,4 +52,4 @@ function make(x,sr,sec,rate,say,thr=GATE){if(!thr)thr=-75;const to=hz(rate),n=Ma
  /* 大きさは、音のある所だけをつないで決める */let c=0;const v=new Float32Array(n);{let p=0;for(const[a,b]of[...G.q,[n,n]]){v.set(z.subarray(p,a),c);c+=a-p;p=b}}
  const{g,snr}=loud(v.subarray(0,c),to);if(say)say(.2);/* 無音で始まるときは、はじめから下の端に置く（再生プログラムの決まりで 1） */const d0=G.s[0]?D0:1,r=bits(target(z,g,G.s,d0&1),12,to,d0),cn=n/8/CH,out=[];for(let c=0;c<cn;c++){if(!(c&1))out.push(new Uint8Array(8192).fill(0x55));const b=out[c>>1],o=(c&1)*4096;for(let i=0;i<CH;i++){let v=0;for(let j=0;j<8;j++)v|=r.out[(c*CH+i)*8+j]<<j;b[o+i]=v}}
  const end=Math.min(n,sec*to);return{banks:out,count:cn,rate,d0,quiet:G.q.reduce((q,[a,b])=>q+Math.max(0,Math.min(b,end)-a),0)/to,hz:to,gain:g,snr:+snr.toFixed(1),bytes:cn*4096}}
-return{make,pick,banks,hz,resample,gate,level,bits,target,GATE,D0,Y,CH,TICK}});
+return{make,pick,auto,banks,hz,resample,gate,level,bits,target,GATE,D0,Y,CH,TICK}});
